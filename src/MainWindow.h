@@ -5,6 +5,7 @@
 #include <QStackedWidget>
 #include <QComboBox>
 #include "Account.h"
+#include "home/HomeWindow.h" // ¡Asegúrate de incluir HomeWindow.h aquí!
 
 class MainWindow : public QMainWindow
 {
@@ -16,10 +17,11 @@ public:
 
 private:
     QStackedWidget *stackedWidget;
-    QComboBox *accountComboBox;         // Editable - para crear nuevas cuentas
-    QComboBox *savedAccountsCombo;      // No editable - para mostrar cuentas guardadas
+    QComboBox *accountComboBox;        // Editable - para crear nuevas cuentas
+    QComboBox *savedAccountsCombo;     // No editable - para mostrar cuentas guardadas
 
     Account currentAccount;
+    HomeWindow *homeWindowInstance = nullptr; // Agrega una instancia de HomeWindow
 
     void setupMainPage();
     void setupLoginTypePage();
@@ -38,6 +40,7 @@ private:
 
 private slots:
     void showAccountSelectPage();
+    void showHomePageFromHomeWindow(); // ¡Nuevo slot para manejar el regreso!
 };
 
 #endif // MAINWINDOW_H

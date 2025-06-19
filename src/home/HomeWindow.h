@@ -22,6 +22,9 @@ class HomeWindow : public QMainWindow {
     Q_OBJECT
 public:
     explicit HomeWindow(const Account &account, QWidget *parent = nullptr);
+signals:
+    // ¡Nueva señal! Emítela cuando quieras volver a la ventana principal.
+    void goBackToMainWindow();
 
 private:
     QHBoxLayout *mainLayout = nullptr;

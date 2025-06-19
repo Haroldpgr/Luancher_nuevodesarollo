@@ -12,11 +12,14 @@ find_package(Qt6 COMPONENTS Widgets Network REQUIRED)
 include_directories(src)
 
 # Ejecutable principal
-add_executable(MinecraftLauncher
+add_executable(DarkyvanLauncher
     src/main.cpp
     src/MainWindow.cpp
     src/MainWindow.h
     src/Account.h
+    src/resources/arrow_back_data.h
+    src/resources/settings_data.h
+    src/resources/icons.qrc
     src/crear/CrearInstanceWidget.cpp
     src/crear/CrearInstanceWidget.h
     src/editar/EditInstanceWidget.cpp
@@ -37,14 +40,16 @@ add_executable(MinecraftLauncher
     src/render/HeadWidget.h
     src/render/Skin3DWidget.cpp
     src/render/Skin3DWidget.h
+    src/resources/launcher_logo_data.h
+    src/launcher_icon.rc
 )
 
-target_include_directories(MinecraftLauncher PRIVATE src/render)
+target_include_directories(DarkyvanLauncher PRIVATE src/render)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network OpenGL OpenGLWidgets)
 
 # Link con Qt y OpenGL
-target_link_libraries(MinecraftLauncher PRIVATE
+target_link_libraries(DarkyvanLauncher PRIVATE
     Qt6::Widgets
     Qt6::Network
     Qt6::OpenGL

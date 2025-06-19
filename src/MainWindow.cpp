@@ -2,7 +2,9 @@
 #include "microsoft/MicrosoftOAuth.h"
 #include "microsoft/MicrosoftVerifier.h"
 #include "home/HomeWindow.h"
-
+#include "../resources/launcher_logo_data.h"
+#include <QIcon>   
+#include <QPixmap>
 #include <QVBoxLayout>
 #include <QPushButton>
 #include <QMessageBox>
@@ -11,10 +13,23 @@
 #include <QJsonObject>
 #include <QFile>
 #include <QLabel>
+#include <QLineEdit>
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     stackedWidget = new QStackedWidget(this);
     setCentralWidget(stackedWidget);
+
+    QPixmap windowIconPixmap;
+    // ¡CAMBIO CLAVE AQUÍ! Usar las variables con el nuevo nombre:
+    bool loadedWindowIcon = windowIconPixmap.loadFromData(launcher_logo_ico_data, launcher_logo_ico_size, "ICO");
+
+    if (loadedWindowIcon && !windowIconPixmap.isNull()) {
+        this->setWindowIcon(QIcon(windowIconPixmap));
+    } else {
+        qDebug() << "ERROR: No se pudo cargar el icono de la ventana desde datos binarios.";
+    }
+
+    homeWindowInstance = nullptr;
 
     setupMainPage();
     setupLoginTypePage();
@@ -63,7 +78,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     )");
 }
 
-MainWindow::~MainWindow() {}
+MainWindow::~MainWindow() {
+    // Widgets owned by stackedWidget are automatically deleted
+}
 
 void MainWindow::setupMainPage() {
     QWidget *page = new QWidget(this);
@@ -74,7 +91,7 @@ void MainWindow::setupMainPage() {
     title->setAlignment(Qt::AlignCenter);
 
     QPushButton *addAccountBtn = new QPushButton("Ingresar nueva cuenta", this);
-    QPushButton *selectAccountBtn = new QPushButton("Inicar Sesión", this);
+    QPushButton *selectAccountBtn = new QPushButton("Iniciar Sesión", this);
 
     layout->addWidget(title);
     layout->addSpacing(20);
@@ -88,7 +105,7 @@ void MainWindow::setupMainPage() {
 
     connect(selectAccountBtn, &QPushButton::clicked, this, &MainWindow::showAccountSelectPage);
 
-    stackedWidget->addWidget(page);
+    stackedWidget->addWidget(page); // Index 0
 }
 
 void MainWindow::setupLoginTypePage() {
@@ -119,7 +136,7 @@ void MainWindow::setupLoginTypePage() {
         stackedWidget->setCurrentIndex(0);
     });
 
-    stackedWidget->addWidget(page);
+    stackedWidget->addWidget(page); // Index 1
 }
 
 void MainWindow::setupNoPremiumLoginPage() {
@@ -132,7 +149,6 @@ void MainWindow::setupNoPremiumLoginPage() {
 
     accountComboBox = new QComboBox(this);
     accountComboBox->setEditable(true);
-    accountComboBox->clear();
 
     QPushButton *loginBtn = new QPushButton("Crear e Iniciar Sesión", this);
     QPushButton *backBtn = new QPushButton("Cancelar", this);
@@ -182,7 +198,7 @@ void MainWindow::setupNoPremiumLoginPage() {
         stackedWidget->setCurrentIndex(1);
     });
 
-    stackedWidget->addWidget(page);
+    stackedWidget->addWidget(page); // Index 2
 }
 
 void MainWindow::setupAccountSelectPage() {
@@ -233,7 +249,7 @@ void MainWindow::setupAccountSelectPage() {
         stackedWidget->setCurrentIndex(0);
     });
 
-    stackedWidget->addWidget(page);
+    stackedWidget->addWidget(page); // Index 3
 }
 
 void MainWindow::showAccountSelectPage() {
@@ -243,20 +259,24 @@ void MainWindow::showAccountSelectPage() {
 
 void MainWindow::onMicrosoftLogin() {
     MicrosoftOAuth *oauth = new MicrosoftOAuth(this);
-    connect(oauth, &MicrosoftOAuth::accessTokenReceived, this, [this](const QString &accessToken) {
+    connect(oauth, &MicrosoftOAuth::accessTokenReceived, this, [this, oauth](const QString &accessToken) {
         MicrosoftVerifier *verifier = new MicrosoftVerifier(this);
-        connect(verifier, &MicrosoftVerifier::verificationResult, this, [this](bool ownsMinecraft) {
+        connect(verifier, &MicrosoftVerifier::verificationResult, this, [this, verifier, oauth](bool ownsMinecraft) {
             if (ownsMinecraft) {
+                // TODO: Obtener el nombre de usuario real de Microsoft aquí
                 Account acc{"UsuarioMicrosoft", true};
                 onAccountReady(acc);
             } else {
                 QMessageBox::warning(this, "Cuenta no válida", "Esta cuenta no posee Minecraft.");
             }
+            verifier->deleteLater();
+            oauth->deleteLater();
         });
         verifier->verifyOwnership(accessToken);
     });
-    connect(oauth, &MicrosoftOAuth::errorOccurred, this, [](const QString &err) {
+    connect(oauth, &MicrosoftOAuth::errorOccurred, this, [oauth](const QString &err) {
         QMessageBox::critical(nullptr, "Error OAuth", err);
+        oauth->deleteLater();
     });
     oauth->startLogin();
 }
@@ -264,9 +284,23 @@ void MainWindow::onMicrosoftLogin() {
 void MainWindow::onAccountReady(const Account &account) {
     currentAccount = account;
     saveAccount(account);
-    HomeWindow *home = new HomeWindow(currentAccount, nullptr);
-    home->show();
-    this->close();
+
+    if (homeWindowInstance) {
+        stackedWidget->removeWidget(homeWindowInstance);
+        homeWindowInstance->deleteLater();
+        homeWindowInstance = nullptr;
+    }
+
+    homeWindowInstance = new HomeWindow(currentAccount, this);
+
+    connect(homeWindowInstance, &HomeWindow::goBackToMainWindow,
+            this, &MainWindow::showHomePageFromHomeWindow);
+
+    stackedWidget->addWidget(homeWindowInstance);
+    stackedWidget->setCurrentWidget(homeWindowInstance);
+
+    resize(1100, 650);
+    setWindowTitle("Darkyva Studio - Inicio");
 }
 
 QList<Account> MainWindow::loadAccounts() {
@@ -332,4 +366,10 @@ void MainWindow::updateSavedAccountsCombo() {
 
 void MainWindow::updateAccountComboBox() {
     accountComboBox->clear();
+}
+
+void MainWindow::showHomePageFromHomeWindow() {
+    stackedWidget->setCurrentIndex(3); // Go back to the AccountSelectPage
+    setWindowTitle("Darkyva - Selección de cuenta");
+    resize(500, 300);
 }

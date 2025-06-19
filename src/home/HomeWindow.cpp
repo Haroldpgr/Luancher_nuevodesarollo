@@ -4,7 +4,8 @@
 #include "../render/HeadWidget.h" // Asegúrate de que esta ruta sea correcta
 #include "../crear/CrearInstanceWidget.h"
 #include "../editar/EditInstanceWidget.h"
-#include "../Account.h" // asegúrate que la ruta sea válida
+#include "../Account.h"
+#include "../resources/arrow_back_data.h"
 #include <QLabel>
 #include <QVBoxLayout>
 #include <QPushButton>
@@ -24,8 +25,10 @@
 #include <QFileDialog>
 #include <QPainter>
 #include <QStackedWidget>
+#include <QIcon>
+#include <QSize>
 // Función que conecta el menú contextual a una instancia
-void HomeWindow::conectarContexto(InstanceWidget *widget, const QString &name, QListWidget *instanceList, QListWidgetItem *item )
+void HomeWindow::conectarContexto(InstanceWidget *widget, const QString &name, QListWidget *instanceList, QListWidgetItem *item)
 {
     connect(widget, &InstanceWidget::settingsClicked, this, [=]()
             {
@@ -137,29 +140,52 @@ HomeWindow::HomeWindow(const Account &account, QWidget *parent)
     leftPanel->setStyleSheet("background-color: #2a2a40; border-radius: 10px;");
     QVBoxLayout *leftLayout = new QVBoxLayout(leftPanel);
 
-   // Botón de flecha hacia atrás (estilo minimalista)
-QPushButton *backArrowBtn = new QPushButton("←", this);  // Puedes usar un ícono también
-backArrowBtn->setFixedSize(40, 30);
-backArrowBtn->setStyleSheet(R"(
+    // Botón de flecha hacia atrás
+    QPushButton *backArrowBtn = new QPushButton(this);
+    QPixmap pixmap;
+    // Ruta que estás usando
+    bool loaded = pixmap.loadFromData(arrow_back_png_data, arrow_back_png_size, "PNG"); // Usa la ruta completa que crees que es correcta
+
+    QIcon backIcon(pixmap);
+
+    if (!loaded || backIcon.isNull()) {
+        qDebug() << "ERROR: ¡El icono NO SE PUDO CARGAR DESDE DATOS BINARIOS!";
+        qDebug() << "Verifique si el formato (PNG en loadFromData) es correcto y si los datos son válidos.";
+        QMessageBox::warning(this, "Error de Carga",
+                             "No se pudo cargar el icono de retroceso desde los datos binarios incrustados.");
+    } else {
+        qDebug() << "INFO: Icono cargado exitosamente DESDE DATOS BINARIOS.";
+    }
+
+    backArrowBtn->setIcon(backIcon);
+    backArrowBtn->setIconSize(QSize(32, 32)); // Ajusta el tamaño según necesites
+    backArrowBtn->setFixedSize(40, 40); // Mantén el tamaño fijo si quieres
+
+    // Estilo para que el botón no tenga borde y el fondo sea transparente,
+    // pero manteniendo el color del icono si este no es blanco.
+    backArrowBtn->setStyleSheet(R"(
     QPushButton {
-        background-color: transparent;
-        color: white;
-        font-size: 20px;
+        background-color: #2a2a40; /* TEMPORAL: Fondo azul para ver si el icono aparece */
         border: none;
+        /* padding: 0px; */ /* Comenta o quita esto para la prueba */
     }
     QPushButton:hover {
-        color: #cccccc;
+        background-color: #3f51b5;
     }
-)");
+    )");
 
-leftLayout->addWidget(backArrowBtn);  // O donde esté tu layout
+    leftLayout->addWidget(backArrowBtn);
+    leftLayout->addStretch();
 
-// Conexión para volver a la página principal del launcher
-connect(backArrowBtn, &QPushButton::clicked, this, [=]() {
+    // Conecta el botón a la nueva señal goBackToMainWindow
+    connect(backArrowBtn, &QPushButton::clicked, this, &HomeWindow::goBackToMainWindow);
+
+    // Conexión para volver a la página principal del launcher
+    connect(backArrowBtn, &QPushButton::clicked, this, [=]()
+            {
     if (centralStack) {
         centralStack->setCurrentIndex(0);  // Asume que MainWindow está en el índice 0
-    }
-});
+    } });
     QLabel *logo = new QLabel("Darkyva Launcher", this);
     logo->setStyleSheet("font-size: 20px; font-weight: bold; color: #3f51b5;");
     logo->setAlignment(Qt::AlignCenter);
@@ -185,7 +211,7 @@ connect(backArrowBtn, &QPushButton::clicked, this, [=]() {
     leftLayout->addWidget(userInfo);
 
     // Botón para elegir skin
-    QPushButton *selectSkinBtn = new QPushButton("Elegir Skin",this);
+    QPushButton *selectSkinBtn = new QPushButton("Elegir Skin", this);
     selectSkinBtn->setStyleSheet("background-color: #444; color:white; border-radius:6px; padding:4px;");
     leftLayout->addWidget(selectSkinBtn);
 
@@ -270,23 +296,25 @@ connect(backArrowBtn, &QPushButton::clicked, this, [=]() {
             centralStack->removeWidget(crearPage);
             crearPage->deleteLater();
             crearPage = nullptr;
-        } });
-            });
+        } }); });
     leftLayout->addWidget(addInstanceBtn);
 
-   // Cargar skin guardada o default
-    QSettings userSettings("DarkyvaLauncher","User");
-    QString skinPath = userSettings.value("skinPath",":/skins/default.png").toString();
+    // Cargar skin guardada o default
+    QSettings userSettings("DarkyvaLauncher", "User");
+    QString skinPath = userSettings.value("skinPath", ":/skins/default.png").toString();
     QPixmap skinMap(skinPath);
-    if(!skinMap.isNull()) avatar->setPixmap(skinMap.scaled(32,32,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+    if (!skinMap.isNull())
+        avatar->setPixmap(skinMap.scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 
     // Widget para mostrar skin 3D
     Skin3DWidget *skinViewer = new Skin3DWidget(this);
-    skinViewer->setFixedSize(200,250);
+    skinViewer->setFixedSize(200, 250);
     leftLayout->addWidget(skinViewer, 0, Qt::AlignCenter);
-    if(!skinMap.isNull()) skinViewer->setSkin(skinMap.toImage());
+    if (!skinMap.isNull())
+        skinViewer->setSkin(skinMap.toImage());
     // Botón para seleccionar skin
-    connect(selectSkinBtn, &QPushButton::clicked, this, [=](){
+    connect(selectSkinBtn, &QPushButton::clicked, this, [=]()
+            {
         QString file = QFileDialog::getOpenFileName(this,"Elegir Skin", QDir::homePath(),"Imágenes (*.png *.jpg)");
         if(file.isEmpty()) return;
         QImage img(file);
@@ -306,8 +334,7 @@ connect(backArrowBtn, &QPushButton::clicked, this, [=]() {
         avatar->setPixmap(QPixmap::fromImage(img).scaled(32,32,Qt::KeepAspectRatio,Qt::SmoothTransformation));
         QSettings s("DarkyvaLauncher","User");
         s.setValue("skinPath", file);
-        s.sync();
-    });
+        s.sync(); });
 
     // Panel central
     centralStack = new QStackedWidget(this);

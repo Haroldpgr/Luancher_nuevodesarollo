@@ -11,7 +11,8 @@ Skin3DWidget::Skin3DWidget(QWidget *parent)
 }
 
 void Skin3DWidget::setSkin(const QImage &img) {
-    skin = img.convertToFormat(QImage::Format_RGBA8888).mirrored(false, true);
+    // Reemplazamos .mirrored(false, true) con .flipped(Qt::Vertical)
+    skin = img.convertToFormat(QImage::Format_RGBA8888).flipped(Qt::Vertical);
     update();
 }
 

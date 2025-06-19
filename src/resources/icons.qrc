@@ -1,5 +1,6 @@
-<RCC>
-  <qresource prefix="/">
-    <file>banner.png</file>
-  </qresource>
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource prefix="/app_icons"> <file>icons/arrow_back.png</file>
+    <file>icons/settings.png</file>
+    <file>icono.ico</file>
+</qresource>
 </RCC>
