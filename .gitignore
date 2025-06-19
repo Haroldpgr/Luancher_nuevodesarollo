@@ -1,0 +1,55 @@
+# Carpetas de compilación
+build/
+debug/
+Debug/
+release/
+Release/
+x64/
+x86/
+
+# Archivos generados por Qt Creator
+*.autosave
+*.pro.user
+*.qbs.user
+*.user
+*.user.*
+*.qmlc
+*.jsc
+*.moc
+moc_*
+qrc_*
+ui_*
+
+# Archivos generados por Visual Studio
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.vcxproj.*
+ipch/
+.vscode/
+.vs/
+*.pdb
+*.obj
+*.idb
+*.aps
+*.ncb
+*.opt
+*.plg
+*.exe
+*.dll
+*.lib
+*.log
+
+# Archivos de sistema
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Archivos de respaldo y temporales
+*.bak
+*.tmp
+*.swp
+*.~*
