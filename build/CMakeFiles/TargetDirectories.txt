@@ -1,0 +1,3 @@
+C:/Users/harol/Documents/LauncherC/build/CMakeFiles/MinecraftLauncher.dir
+C:/Users/harol/Documents/LauncherC/build/CMakeFiles/ALL_BUILD.dir
+C:/Users/harol/Documents/LauncherC/build/CMakeFiles/ZERO_CHECK.dir

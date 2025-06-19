@@ -1,0 +1,10 @@
+Darkyva Studio
+
+   
+
+   #ifndef MAINWINDOW_H
+#define MAINWINDOW_H
+
+#include <QMainWindow>
+#include "Account.h"  // Asegúrate de tener esto
+#include <QList>

@@ -1,0 +1,11 @@
+{
+    "files.associations": {
+        "chrono": "cpp",
+        "optional": "cpp",
+        "system_error": "cpp",
+        "qnetworkaccessmanager": "cpp",
+        "istream": "cpp",
+        "streambuf": "cpp",
+        "qopengltexture": "cpp"
+    }
+}

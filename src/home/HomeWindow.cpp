@@ -1,0 +1,379 @@
+#include "HomeWindow.h"
+#include "InstanceWidget.h"
+#include "render/Skin3DWidget.h"
+#include "../render/HeadWidget.h" // Asegúrate de que esta ruta sea correcta
+#include "../crear/CrearInstanceWidget.h"
+#include "../editar/EditInstanceWidget.h"
+#include "../Account.h" // asegúrate que la ruta sea válida
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QPushButton>
+#include <QListWidget>
+#include <QMenu>
+#include <QListWidgetItem>
+#include <QMessageBox>
+#include <QSettings>
+#include <QDesktopServices>
+#include <QUrl>
+#include <QPixmap>
+#include <QFileDialog>
+#include <QDir>
+#include <QNetworkAccessManager>
+#include <QNetworkRequest>
+#include <QNetworkReply>
+#include <QFileDialog>
+#include <QPainter>
+#include <QStackedWidget>
+// Función que conecta el menú contextual a una instancia
+void HomeWindow::conectarContexto(InstanceWidget *widget, const QString &name, QListWidget *instanceList, QListWidgetItem *item )
+{
+    connect(widget, &InstanceWidget::settingsClicked, this, [=]()
+            {
+        QMenu menu;
+        menu.setStyleSheet("QMenu { background: #2a2a40; color: #eaeaea; border-radius: 6px; }"
+                           "QMenu::item:selected { background: #3f51b5; color: white; }");
+
+        menu.addAction("Editar instalación", [=]() {
+            if (editPage) {
+                centralStack->removeWidget(editPage);
+                editPage->deleteLater();
+                editPage = nullptr;
+            }
+            editPage = new EditInstanceWidget(this);
+
+            QSettings s("MinimalLauncher", "Instancias");
+            QString group = QString("instance_%1").arg(name);
+            s.beginGroup(group);
+            editPage->setInstanceName(s.value("nombre").toString());
+            editPage->setTipo(s.value("tipo").toString());
+            editPage->setVersion(s.value("version").toString());
+            editPage->setModVersion(s.value("modVersion").toString());
+            editPage->setGameDir(s.value("gameDir").toString());
+            editPage->setUseSeparateFolder(s.value("separateFolder").toBool());
+            editPage->setResolution(s.value("width").toInt(), s.value("height").toInt());
+            editPage->setFullscreen(s.value("fullscreen").toBool());
+            editPage->setRam(s.value("ram").toString());
+            editPage->setCompatibilityMode(s.value("compatibility").toBool());
+            editPage->setLauncherVisibility(s.value("launcherVisibility").toString());
+            editPage->setJavaPath(s.value("javaPath").toString());
+            editPage->setJvmArgs(s.value("jvmArgs").toString());
+            s.endGroup();
+
+            centralStack->addWidget(editPage);
+            centralStack->setCurrentWidget(editPage);
+
+            connect(editPage, &EditInstanceWidget::saveClicked, this, [=]() {
+                QSettings ss("MinimalLauncher", "Instancias");
+                ss.beginGroup(group);
+                ss.setValue("nombre", editPage->instanceName());
+                ss.setValue("tipo", editPage->selectedTipo());
+                ss.setValue("version", editPage->selectedVersion());
+                ss.setValue("modVersion", editPage->selectedModVersion());
+                ss.setValue("gameDir", editPage->selectedGameDir());
+                ss.setValue("separateFolder", editPage->useSeparateFolder());
+                ss.setValue("width", editPage->resolutionWidth());
+                ss.setValue("height", editPage->resolutionHeight());
+                ss.setValue("fullscreen", editPage->isFullscreen());
+                ss.setValue("ram", editPage->ram());
+                ss.setValue("compatibility", editPage->compatibilityMode());
+                ss.setValue("launcherVisibility", editPage->launcherVisibility());
+                ss.setValue("javaPath", editPage->javaPath());
+                ss.setValue("jvmArgs", editPage->jvmArgs());
+                ss.endGroup();
+
+                centralStack->setCurrentWidget(homePage);
+            });
+
+            connect(editPage, &EditInstanceWidget::cancelClicked, this, [=]() {
+                centralStack->setCurrentWidget(homePage);
+            });
+        });
+
+        menu.addAction(QIcon(":/icons/folder.png"), "Abrir directorio", [=]() {
+            QSettings s("MinimalLauncher", "Instancias");
+            QString group = QString("instance_%1").arg(name);
+            s.beginGroup(group);
+            QString dir = s.value("gameDir").toString();
+            s.endGroup();
+            if (!dir.isEmpty())
+                QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+            else
+                QMessageBox::warning(nullptr, "Directorio no encontrado", "No se ha configurado un directorio.");
+        });
+
+        menu.addAction(QIcon(":/icons/trash.png"), "Borrar instalación", [=]() {
+            if (QMessageBox::question(this, "Borrar instalación",
+                "¿Seguro que deseas borrar esta instalación?",
+                QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes)
+            {
+                QSettings s("MinimalLauncher", "Instancias");
+                QString group = QString("instance_%1").arg(name);
+                s.beginGroup(group);
+                s.remove("");
+                s.endGroup();
+
+                delete instanceList->takeItem(instanceList->row(item));
+            }
+        });
+
+        menu.exec(QCursor::pos()); });
+}
+
+/*************  ✨ Windsurf Command ⭐  *************/
+/**
+ * Constructs a HomeWindow object, which serves as the main window for the Darkyva Launcher.
+
+/*******  ff43f1cb-0ae5-4edc-adf9-c4fead92686d  *******/
+HomeWindow::HomeWindow(const Account &account, QWidget *parent)
+    : QMainWindow(parent)
+{
+    QHBoxLayout *mainLayout = nullptr;
+    QWidget *central = new QWidget(this);
+    mainLayout = new QHBoxLayout(central); // Ahora miWidget existe // Asegúrate de aplicar el layout a central
+    setCentralWidget(central);
+
+    // Panel izquierdo
+    QWidget *leftPanel = new QWidget(this);
+    leftPanel->setStyleSheet("background-color: #2a2a40; border-radius: 10px;");
+    QVBoxLayout *leftLayout = new QVBoxLayout(leftPanel);
+
+   // Botón de flecha hacia atrás (estilo minimalista)
+QPushButton *backArrowBtn = new QPushButton("←", this);  // Puedes usar un ícono también
+backArrowBtn->setFixedSize(40, 30);
+backArrowBtn->setStyleSheet(R"(
+    QPushButton {
+        background-color: transparent;
+        color: white;
+        font-size: 20px;
+        border: none;
+    }
+    QPushButton:hover {
+        color: #cccccc;
+    }
+)");
+
+leftLayout->addWidget(backArrowBtn);  // O donde esté tu layout
+
+// Conexión para volver a la página principal del launcher
+connect(backArrowBtn, &QPushButton::clicked, this, [=]() {
+    if (centralStack) {
+        centralStack->setCurrentIndex(0);  // Asume que MainWindow está en el índice 0
+    }
+});
+    QLabel *logo = new QLabel("Darkyva Launcher", this);
+    logo->setStyleSheet("font-size: 20px; font-weight: bold; color: #3f51b5;");
+    logo->setAlignment(Qt::AlignCenter);
+    leftLayout->addWidget(logo);
+
+    // Avatar + nombre del usuario
+    QWidget *userInfo = new QWidget(this);
+    QHBoxLayout *userLayout = new QHBoxLayout(userInfo);
+    userLayout->setContentsMargins(8, 8, 8, 8);
+    userLayout->setSpacing(8);
+
+    // Imagen de avatar
+    avatar = new QLabel(this);
+    avatar->setFixedSize(32, 32);
+    avatar->setPixmap(QPixmap(":/skins/default.png").scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    userLayout->addWidget(avatar);
+
+    // Nombre del usuario
+    QLabel *userText = new QLabel(QString("Conectado como\n%1").arg(account.username), this);
+    userText->setStyleSheet("color: #d0d0d0; font-size: 12px;");
+    userLayout->addWidget(userText);
+    userInfo->setLayout(userLayout);
+    leftLayout->addWidget(userInfo);
+
+    // Botón para elegir skin
+    QPushButton *selectSkinBtn = new QPushButton("Elegir Skin",this);
+    selectSkinBtn->setStyleSheet("background-color: #444; color:white; border-radius:6px; padding:4px;");
+    leftLayout->addWidget(selectSkinBtn);
+
+    // Descargar el avatar renderizado desde Minotar
+    netManager = new QNetworkAccessManager(this);
+    QString skinUrl = QString("https://minotar.net/helm/%1/32.png").arg(account.username);
+    QNetworkRequest request((QUrl(skinUrl)));
+
+    QNetworkReply *reply = netManager->get(request);
+    connect(reply, &QNetworkReply::finished, this, [=]()
+            {
+        if (reply->error() == QNetworkReply::NoError) {
+            QByteArray imgData = reply->readAll();
+            QPixmap pixmap;
+            pixmap.loadFromData(imgData);
+            avatar->setPixmap(pixmap.scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+        }
+        reply->deleteLater(); });
+
+    // Lista de instancias
+    QListWidget *instanceList = new QListWidget(this);
+    instanceList->setStyleSheet("background-color:rgb(28, 31, 33); border-radius: 6px;");
+    leftLayout->addWidget(instanceList);
+
+    // Cargar instancias existentes
+    QSettings settings("MinimalLauncher", "Instancias");
+    for (const QString &group : settings.childGroups())
+    {
+        settings.beginGroup(group);
+        QString name = settings.value("nombre").toString();
+        settings.endGroup();
+
+        if (name.isEmpty())
+            continue;
+
+        QListWidgetItem *item = new QListWidgetItem(instanceList);
+        InstanceWidget *widget = new InstanceWidget(name, instanceList);
+        item->setSizeHint(widget->sizeHint());
+        instanceList->addItem(item);
+        instanceList->setItemWidget(item, widget);
+        conectarContexto(widget, name, instanceList, item);
+    }
+
+    QPushButton *playBtn = new QPushButton("JUGAR", this);
+    playBtn->setStyleSheet("background-color: #3f51b5; color: white; font-size: 18px; padding: 12px; border-radius: 8px;");
+    leftLayout->addWidget(playBtn);
+
+    QPushButton *addInstanceBtn = new QPushButton("+ Crear instancia", this);
+    addInstanceBtn->setStyleSheet("background-color: #3f51b5; color: white; border-radius: 8px; padding: 8px;");
+    connect(addInstanceBtn, &QPushButton::clicked, this, [this, instanceList]()
+            {
+                if (crearPage)
+                {
+                    centralStack->removeWidget(crearPage);
+                    crearPage->deleteLater();
+                    crearPage = nullptr;
+                }
+
+                crearPage = new CrearInstanceWidget(this);
+                centralStack->addWidget(crearPage);
+                centralStack->setCurrentWidget(crearPage);
+
+                connect(crearPage, &CrearInstanceWidget::instanceCreated, this, [this, instanceList](const QString &name)
+                        {
+        QSettings settings("MinimalLauncher", "Instancias");
+        QString group = QString("instance_%1").arg(name);
+        settings.beginGroup(group);
+        QString nombre = settings.value("nombre").toString();
+        settings.endGroup();
+
+        if (!nombre.isEmpty()) {
+            QListWidgetItem *item = new QListWidgetItem(instanceList);
+            InstanceWidget *widget = new InstanceWidget(nombre, instanceList);
+            item->setSizeHint(widget->sizeHint());
+            instanceList->addItem(item);
+            instanceList->setItemWidget(item, widget);
+            conectarContexto(widget, nombre, instanceList, item);  // Asegura menú funciona
+        }
+
+        centralStack->setCurrentWidget(homePage);
+        if (crearPage) {
+            centralStack->removeWidget(crearPage);
+            crearPage->deleteLater();
+            crearPage = nullptr;
+        } });
+            });
+    leftLayout->addWidget(addInstanceBtn);
+
+   // Cargar skin guardada o default
+    QSettings userSettings("DarkyvaLauncher","User");
+    QString skinPath = userSettings.value("skinPath",":/skins/default.png").toString();
+    QPixmap skinMap(skinPath);
+    if(!skinMap.isNull()) avatar->setPixmap(skinMap.scaled(32,32,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+
+    // Widget para mostrar skin 3D
+    Skin3DWidget *skinViewer = new Skin3DWidget(this);
+    skinViewer->setFixedSize(200,250);
+    leftLayout->addWidget(skinViewer, 0, Qt::AlignCenter);
+    if(!skinMap.isNull()) skinViewer->setSkin(skinMap.toImage());
+    // Botón para seleccionar skin
+    connect(selectSkinBtn, &QPushButton::clicked, this, [=](){
+        QString file = QFileDialog::getOpenFileName(this,"Elegir Skin", QDir::homePath(),"Imágenes (*.png *.jpg)");
+        if(file.isEmpty()) return;
+        QImage img(file);
+        if(img.isNull()){
+            QMessageBox::warning(this,"Error","Imagen inválida."); return;
+        }
+        if(img.size() == QSize(64,32)){
+            QImage ext(64,64,QImage::Format_RGBA8888);
+            ext.fill(Qt::transparent);
+            QPainter p(&ext); p.drawImage(0,0,img); p.end();
+            img = ext;
+        }
+        if(img.size() != QSize(64,64)){
+            QMessageBox::warning(this,"Error","Skin debe tener 64×64 o 64×32."); return;
+        }
+        skinViewer->setSkin(img);
+        avatar->setPixmap(QPixmap::fromImage(img).scaled(32,32,Qt::KeepAspectRatio,Qt::SmoothTransformation));
+        QSettings s("DarkyvaLauncher","User");
+        s.setValue("skinPath", file);
+        s.sync();
+    });
+
+    // Panel central
+    centralStack = new QStackedWidget(this);
+    homePage = new QWidget(this);
+    homePage->setStyleSheet("background-color: #1e1e2f; border-radius: 10px;");
+    QVBoxLayout *centerLayout = new QVBoxLayout(homePage);
+
+    QLabel *notif = new QLabel("¡Bienvenido a Darkyva Launcher!", this);
+    notif->setStyleSheet("background-color:  #2a2a40; color: white; padding: 8px; font-weight: bold;");
+    notif->setAlignment(Qt::AlignCenter);
+    centerLayout->addWidget(notif);
+
+    QLabel *newsTitle = new QLabel("<h2>Novedades y actualizaciones</h2>", this);
+    newsTitle->setAlignment(Qt::AlignCenter);
+    newsTitle->setStyleSheet("color: #eaeaea;");
+    centerLayout->addWidget(newsTitle);
+
+    QLabel *newsDesc = new QLabel("Descubre las últimas mejoras de tu launcher favorito.", this);
+    newsDesc->setAlignment(Qt::AlignCenter);
+    newsDesc->setStyleSheet("color: #b0b0b0;");
+    centerLayout->addWidget(newsDesc);
+
+    centerLayout->addStretch();
+    homePage->setLayout(centerLayout);
+    centralStack->addWidget(homePage);
+
+    // Añadir ambos paneles al layout principal
+    mainLayout->addWidget(leftPanel, 1);
+    mainLayout->addWidget(centralStack, 3);
+
+    // Acción de crear instancia
+    connect(addInstanceBtn, &QPushButton::clicked, this, [=]()
+            {
+        if (crearPage) {
+            centralStack->removeWidget(crearPage);
+            crearPage->deleteLater();
+            crearPage = nullptr;
+        }
+        crearPage = new CrearInstanceWidget(this);
+        centralStack->addWidget(crearPage);
+        centralStack->setCurrentWidget(crearPage);
+
+        connect(crearPage, &CrearInstanceWidget::instanceCreated, this, [=](const QString &name) {
+            QSettings settings("MinimalLauncher", "Instancias");
+            QString group = QString("instance_%1").arg(name);
+            settings.beginGroup(group);
+            QString nombre = settings.value("nombre").toString();
+            settings.endGroup();
+
+            if (!nombre.isEmpty()) {
+                QListWidgetItem *item = new QListWidgetItem(instanceList);
+                InstanceWidget *widget = new InstanceWidget(nombre, instanceList);
+                item->setSizeHint(widget->sizeHint());
+                instanceList->addItem(item);
+                instanceList->setItemWidget(item, widget);
+                conectarContexto(widget, nombre, instanceList, item);
+            }
+
+            centralStack->setCurrentWidget(homePage);
+            if (crearPage) {
+                centralStack->removeWidget(crearPage);
+                crearPage->deleteLater();
+                crearPage = nullptr;
+            }
+        }); });
+
+    setWindowTitle("Darkyva Studio - Inicio");
+    resize(1100, 650);
+}
