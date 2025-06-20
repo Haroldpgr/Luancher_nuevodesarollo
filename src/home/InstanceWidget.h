@@ -7,15 +7,19 @@
 class InstanceWidget : public QWidget {
     Q_OBJECT
 public:
-    InstanceWidget(const QString &name, QWidget *parent = nullptr);
+    explicit InstanceWidget(const QString &name, QWidget *parent = nullptr);
+    
+    // Getter único para el nombre
+    QString instanceName() const { return m_instanceName; }
 
 signals:
     void settingsClicked(const QString &name);
 
 private:
-    QString instanceName;
+    QString m_instanceName;   // Nombre de la instancia
+    QString m_instancePath;   // Ruta de la instancia
+    QString m_instanceVersion; // Versión de la instancia
+    
     QPushButton *settingsBtn;
     QLabel *iconLabel;
-    QString iconPath = ":/icons/minecraft.svg"; // O el que corresponda
-    QPixmap pix = QPixmap(iconPath);
 };

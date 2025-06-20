@@ -10,8 +10,10 @@
 
 
 // Declaraciones adelantadas para evitar includes pesados
-class CrearInstanceWidget;
-class EditInstanceWidget;
+// class CrearInstanceWidget; // Replaced by NewCrearInstanceWidget
+class NewCrearInstanceWidget;
+// class EditInstanceWidget; // Replaced by NewEditInstanceWidget
+class NewEditInstanceWidget; // Forward declare new class
 class InstanceWidget;
 class HeadWidget;
 class Skin3DWidget;
@@ -30,8 +32,10 @@ private:
     QHBoxLayout *mainLayout = nullptr;
     QStackedWidget *centralStack = nullptr;
     QWidget *homePage = nullptr;
-    CrearInstanceWidget *crearPage = nullptr;
-    EditInstanceWidget *editPage = nullptr;
+    // CrearInstanceWidget *crearPage = nullptr; // Old
+    NewCrearInstanceWidget *crearPage = nullptr; // New
+    // EditInstanceWidget *editPage = nullptr; // Old
+    NewEditInstanceWidget *editPage = nullptr; // New
     QString currentSkinPath;
     QLabel *avatar = nullptr;
     QNetworkAccessManager *netManager = nullptr;

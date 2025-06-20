@@ -4,30 +4,34 @@
 #include <QPushButton>
 #include <QPixmap>
 #include <QIcon>
-#include <QFile> // Mantener si usas QFile::exists para otros propósitos, sino se podría quitar
 #include <QDebug>
 #include <QMessageBox>
 #include "../resources/settings_data.h"
 
-
+// Constructor corregido
 InstanceWidget::InstanceWidget(const QString &name, QWidget *parent)
-    : QWidget(parent), instanceName(name)
+    : QWidget(parent), m_instanceName(name)  // Inicializar m_instanceName
 {
     QHBoxLayout *layout = new QHBoxLayout(this);
     layout->setContentsMargins(8, 2, 8, 2);
 
     QString iconPath = ":/icons/minecraft.svg";
-    if (name.compare("forge", Qt::CaseInsensitive) == 0)
+    if (m_instanceName.compare("forge", Qt::CaseInsensitive) == 0)  // Usar m_instanceName
         iconPath = ":/icons/forge.svg";
-    else if (name.compare("server", Qt::CaseInsensitive) == 0)
+    else if (m_instanceName.compare("server", Qt::CaseInsensitive) == 0)  // Usar m_instanceName
         iconPath = ":/icons/server.svg";
 
     QLabel *iconLabel = new QLabel(this);
-    QPixmap pix(iconPath); // Esto podría cargar un pixmap nulo si el QRC está fallando
-    iconLabel->setPixmap(pix.scaled(20, 20, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    QPixmap pix(iconPath);
+    if (!pix.isNull()) {
+        iconLabel->setPixmap(pix.scaled(20, 20, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    } else {
+        qDebug() << "Failed to load icon:" << iconPath;
+        iconLabel->setText("X"); // Indicador visual de error
+    }
     layout->addWidget(iconLabel);
 
-    QLabel *label = new QLabel(name, this);
+    QLabel *label = new QLabel(m_instanceName, this);  // Usar m_instanceName
     label->setStyleSheet("color: #eaeaea; font-size: 15px;");
     layout->addWidget(label);
 
@@ -37,27 +41,26 @@ InstanceWidget::InstanceWidget(const QString &name, QWidget *parent)
 
     // Cargar el icono de settings desde los datos binarios
     QPixmap pixmapSettings;
-    bool loadedSettings = pixmapSettings.loadFromData(settings_png_data, settings_png_size, "PNG"); // <--- Ajusta "PNG" si es SVG u otro formato
+    bool loadedSettings = pixmapSettings.loadFromData(settings_png_data, settings_png_size, "PNG");
 
-    QIcon settingsIcon(pixmapSettings); // Crea el QIcon a partir del QPixmap cargado
-
-    // --- Líneas de depuración para verificar la carga ---
-    if (!loadedSettings || settingsIcon.isNull()) {
-        qDebug() << "ERROR: ¡El icono de AJUSTES (en InstanceWidget) NO SE PUDO CARGAR DESDE DATOS BINARIOS!";
-        qDebug() << "Verifique si settings_data.h es correcto y el formato ('PNG'/'SVG') en loadFromData.";
-        QMessageBox::warning(this, "Error de Carga",
-                             "No se pudo cargar el icono de ajustes en el InstanceWidget.");
+    if (loadedSettings && !pixmapSettings.isNull()) {
+        settingsBtn->setIcon(QIcon(pixmapSettings));
     } else {
-        qDebug() << "INFO: Icono de AJUSTES (en InstanceWidget) cargado exitosamente DESDE DATOS BINARIOS.";
+        qDebug() << "ERROR: Failed to load settings icon from binary data!";
+        settingsBtn->setText("..."); // Fallback visual
     }
 
-    settingsBtn->setIcon(settingsIcon); // Asigna el QIcon cargado al botón
     settingsBtn->setFlat(true);
     settingsBtn->setFixedSize(24, 24);
     settingsBtn->setStyleSheet("border: none;");
     layout->addWidget(settingsBtn);
 
     connect(settingsBtn, &QPushButton::clicked, this, [this]() {
-        emit settingsClicked(instanceName);
+        emit settingsClicked(m_instanceName);  // Usar m_instanceName
     });
 }
+
+// Implementación del getter
+//QString InstanceWidget::instanceName() const {
+  //  return m_instanceName;
+//}

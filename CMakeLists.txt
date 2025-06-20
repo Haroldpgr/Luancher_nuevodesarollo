@@ -20,10 +20,6 @@ add_executable(DarkyvanLauncher
     src/resources/arrow_back_data.h
     src/resources/settings_data.h
     src/resources/icons.qrc
-    src/crear/CrearInstanceWidget.cpp
-    src/crear/CrearInstanceWidget.h
-    src/editar/EditInstanceWidget.cpp
-    src/editar/EditInstanceWidget.h
     src/home/HomeWindow.cpp
     src/home/HomeWindow.h
     src/home/InstanceWidget.cpp
@@ -42,9 +38,15 @@ add_executable(DarkyvanLauncher
     src/render/Skin3DWidget.h
     src/resources/launcher_logo_data.h
     src/launcher_icon.rc
+    src/networking/VersionFetcher.cpp # Added
+    src/networking/VersionFetcher.h # Added
+    src/crear/NewCrearInstanceWidget.cpp # Added
+    src/crear/NewCrearInstanceWidget.h # Added
+    src/editar/NewEditInstanceWidget.cpp # Added
+    src/editar/NewEditInstanceWidget.h # Added
 )
 
-target_include_directories(DarkyvanLauncher PRIVATE src/render)
+target_include_directories(DarkyvanLauncher PRIVATE src/render src/networking src/crear src/editar) # Added src/editar
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network OpenGL OpenGLWidgets)
 

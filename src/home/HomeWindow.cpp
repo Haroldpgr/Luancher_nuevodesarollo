@@ -2,8 +2,10 @@
 #include "InstanceWidget.h"
 #include "render/Skin3DWidget.h"
 #include "../render/HeadWidget.h" // Asegúrate de que esta ruta sea correcta
-#include "../crear/CrearInstanceWidget.h"
-#include "../editar/EditInstanceWidget.h"
+// #include "../crear/CrearInstanceWidget.h" // Old
+#include "../crear/NewCrearInstanceWidget.h" // New
+// #include "../editar/EditInstanceWidget.h" // Old
+#include "../editar/NewEditInstanceWidget.h" // New
 #include "../Account.h"
 #include "../resources/arrow_back_data.h"
 #include <QLabel>
@@ -42,60 +44,125 @@ void HomeWindow::conectarContexto(InstanceWidget *widget, const QString &name, Q
                 editPage->deleteLater();
                 editPage = nullptr;
             }
-            editPage = new EditInstanceWidget(this);
+            editPage = new NewEditInstanceWidget(this); // Use NewEditInstanceWidget
 
             QSettings s("MinimalLauncher", "Instancias");
-            QString group = QString("instance_%1").arg(name);
-            s.beginGroup(group);
-            editPage->setInstanceName(s.value("nombre").toString());
-            editPage->setTipo(s.value("tipo").toString());
-            editPage->setVersion(s.value("version").toString());
-            editPage->setModVersion(s.value("modVersion").toString());
-            editPage->setGameDir(s.value("gameDir").toString());
-            editPage->setUseSeparateFolder(s.value("separateFolder").toBool());
-            editPage->setResolution(s.value("width").toInt(), s.value("height").toInt());
-            editPage->setFullscreen(s.value("fullscreen").toBool());
-            editPage->setRam(s.value("ram").toString());
-            editPage->setCompatibilityMode(s.value("compatibility").toBool());
-            editPage->setLauncherVisibility(s.value("launcherVisibility").toString());
-            editPage->setJavaPath(s.value("javaPath").toString());
-            editPage->setJvmArgs(s.value("jvmArgs").toString());
+            QString groupNameForLoad = QString("instance_%1").arg(name); // Use 'name' for loading
+            s.beginGroup(groupNameForLoad);
+            editPage->loadInstanceData(s, name); // Pass settings and original name
             s.endGroup();
 
             centralStack->addWidget(editPage);
             centralStack->setCurrentWidget(editPage);
 
-            connect(editPage, &EditInstanceWidget::saveClicked, this, [=]() {
+            // Connect to instanceSaved signal
+            connect(editPage, &NewEditInstanceWidget::instanceSaved, this, [=](const QString &originalName, const QString &newName) {
                 QSettings ss("MinimalLauncher", "Instancias");
-                ss.beginGroup(group);
-                ss.setValue("nombre", editPage->instanceName());
+                QString originalGroup = QString("instance_%1").arg(originalName);
+
+                // If name could change and did, we'd need to remove old group and save to new.
+                // But since name is read-only in NewEditInstanceWidget, we just save to original group.
+                ss.beginGroup(originalGroup);
+                ss.setValue("nombre", newName); // newName is instanceName() from widget
                 ss.setValue("tipo", editPage->selectedTipo());
-                ss.setValue("version", editPage->selectedVersion());
-                ss.setValue("modVersion", editPage->selectedModVersion());
-                ss.setValue("gameDir", editPage->selectedGameDir());
-                ss.setValue("separateFolder", editPage->useSeparateFolder());
+                ss.setValue("version", editPage->selectedMinecraftVersion().split(" ").first()); // Save raw MC version
+                ss.setValue("modVersion", editPage->selectedModLoaderVersion().split(" ").first()); // Save raw mod version
+
+                // For Forge/NeoForge, save the full display string if needed for exact restoration
+                if(editPage->selectedTipo() == "Forge") {
+                    ss.setValue("forgeFullVersion", editPage->selectedModLoaderVersion());
+                } else if (editPage->selectedTipo() == "NeoForge") {
+                    ss.setValue("neoForgeFullVersion", editPage->selectedModLoaderVersion());
+                }
+
+                ss.setValue("gameDir", editPage->gameDirectory());
+                ss.setValue("separateFolder", editPage->useSeparateGameDir());
                 ss.setValue("width", editPage->resolutionWidth());
                 ss.setValue("height", editPage->resolutionHeight());
                 ss.setValue("fullscreen", editPage->isFullscreen());
-                ss.setValue("ram", editPage->ram());
+                ss.setValue("ram", editPage->allocatedRam());
                 ss.setValue("compatibility", editPage->compatibilityMode());
                 ss.setValue("launcherVisibility", editPage->launcherVisibility());
-                ss.setValue("javaPath", editPage->javaPath());
-                ss.setValue("jvmArgs", editPage->jvmArgs());
+                ss.setValue("javaPath", editPage->javaExecutable());
+                ss.setValue("jvmArgs", editPage->jvmArguments());
                 ss.endGroup();
+                ss.sync();
+
+                // Update UI ListWidget item text if name changed (though it's read-only now)
+                // widget->setName(newName); // 'widget' is the InstanceWidget from conectarContexto
 
                 centralStack->setCurrentWidget(homePage);
+                if (editPage) {
+                    centralStack->removeWidget(editPage);
+                    editPage->deleteLater();
+                    editPage = nullptr;
+                }
             });
 
-            connect(editPage, &EditInstanceWidget::cancelClicked, this, [=]() {
+            connect(editPage, &NewEditInstanceWidget::cancelClicked, this, [=]() {
                 centralStack->setCurrentWidget(homePage);
+                 if (editPage) {
+                    centralStack->removeWidget(editPage);
+                    editPage->deleteLater();
+                    editPage = nullptr;
+                }
+            });
+
+            connect(editPage, &NewEditInstanceWidget::deleteClicked, this, [this, instanceList, item, name](const QString &instanceNameToDelete) {
+                // Name here is the original name captured by the outer lambda
+                QSettings settings("MinimalLauncher", "Instancias");
+                QString groupToDelete = QString("instance_%1").arg(instanceNameToDelete);
+
+                bool useSeparate = settings.value(groupToDelete + "/separateFolder", true).toBool();
+                QString gameDir = settings.value(groupToDelete + "/gameDir").toString();
+
+                settings.remove(groupToDelete); // Remove from QSettings
+                settings.sync();
+
+                // Remove from UI list
+                // It's safer to find the item again in case the list was modified,
+                // but for now, assume 'item' captured by the outer lambda is still valid.
+                // If 'item' is not valid, we'd need to iterate instanceList to find the item by 'instanceNameToDelete'.
+                int row = instanceList->row(item);
+                if (row != -1) {
+                    delete instanceList->takeItem(row);
+                } else {
+                     qDebug() << "Could not find item in list for deletion:" << instanceNameToDelete;
+                     // Fallback: Iterate and find by name if item pointer is stale
+                     for(int i = 0; i < instanceList->count(); ++i) {
+                        QListWidgetItem* currentItem = instanceList->item(i);
+                        InstanceWidget* currentWidget = qobject_cast<InstanceWidget*>(instanceList->itemWidget(currentItem));
+                        if (currentWidget && currentWidget->instanceName() == instanceNameToDelete){
+                            delete instanceList->takeItem(i);
+                            break;
+                        }
+                    }
+                }
+
+                // Remove the instance's game directory if it's a separate directory
+                if (useSeparate && !gameDir.isEmpty()) {
+                    QDir dir(gameDir);
+                    if (dir.exists()) {
+                        if (!dir.removeRecursively()) {
+                             QMessageBox::warning(this, "Error Borrando Directorio",
+                                                  QString("No se pudo borrar el directorio de la instancia: %1").arg(gameDir));
+                        }
+                    }
+                }
+
+                centralStack->setCurrentWidget(homePage);
+                if (editPage) {
+                    centralStack->removeWidget(editPage);
+                    editPage->deleteLater();
+                    editPage = nullptr;
+                }
             });
         });
 
         menu.addAction(QIcon(":/icons/folder.png"), "Abrir directorio", [=]() {
             QSettings s("MinimalLauncher", "Instancias");
-            QString group = QString("instance_%1").arg(name);
-            s.beginGroup(group);
+            QString groupToOpen = QString("instance_%1").arg(name); // Use 'name' from conectarContexto
+            s.beginGroup(groupToOpen);
             QString dir = s.value("gameDir").toString();
             s.endGroup();
             if (!dir.isEmpty())
@@ -104,20 +171,8 @@ void HomeWindow::conectarContexto(InstanceWidget *widget, const QString &name, Q
                 QMessageBox::warning(nullptr, "Directorio no encontrado", "No se ha configurado un directorio.");
         });
 
-        menu.addAction(QIcon(":/icons/trash.png"), "Borrar instalación", [=]() {
-            if (QMessageBox::question(this, "Borrar instalación",
-                "¿Seguro que deseas borrar esta instalación?",
-                QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes)
-            {
-                QSettings s("MinimalLauncher", "Instancias");
-                QString group = QString("instance_%1").arg(name);
-                s.beginGroup(group);
-                s.remove("");
-                s.endGroup();
-
-                delete instanceList->takeItem(instanceList->row(item));
-            }
-        });
+        // The "Borrar instalación" action is removed from here as it's handled by NewEditInstanceWidget's deleteBtn
+        // menu.addAction(QIcon(":/icons/trash.png"), "Borrar instalación", [=]() { ... });
 
         menu.exec(QCursor::pos()); });
 }
@@ -270,11 +325,11 @@ HomeWindow::HomeWindow(const Account &account, QWidget *parent)
                     crearPage = nullptr;
                 }
 
-                crearPage = new CrearInstanceWidget(this);
+                crearPage = new NewCrearInstanceWidget(this); // Use NewCrearInstanceWidget
                 centralStack->addWidget(crearPage);
                 centralStack->setCurrentWidget(crearPage);
 
-                connect(crearPage, &CrearInstanceWidget::instanceCreated, this, [this, instanceList](const QString &name)
+                connect(crearPage, &NewCrearInstanceWidget::instanceCreated, this, [this, instanceList](const QString &name) // Update signal source
                         {
         QSettings settings("MinimalLauncher", "Instancias");
         QString group = QString("instance_%1").arg(name);
@@ -296,7 +351,17 @@ HomeWindow::HomeWindow(const Account &account, QWidget *parent)
             centralStack->removeWidget(crearPage);
             crearPage->deleteLater();
             crearPage = nullptr;
-        } }); });
+        } });
+        // Add connection for cancelClicked
+        connect(crearPage, &NewCrearInstanceWidget::cancelClicked, this, [this]() {
+            centralStack->setCurrentWidget(homePage);
+            if (crearPage) {
+                centralStack->removeWidget(crearPage);
+                crearPage->deleteLater();
+                crearPage = nullptr;
+            }
+        });
+    });
     leftLayout->addWidget(addInstanceBtn);
 
     // Cargar skin guardada o default
@@ -373,11 +438,11 @@ HomeWindow::HomeWindow(const Account &account, QWidget *parent)
             crearPage->deleteLater();
             crearPage = nullptr;
         }
-        crearPage = new CrearInstanceWidget(this);
+        crearPage = new NewCrearInstanceWidget(this); // Use NewCrearInstanceWidget
         centralStack->addWidget(crearPage);
         centralStack->setCurrentWidget(crearPage);
 
-        connect(crearPage, &CrearInstanceWidget::instanceCreated, this, [=](const QString &name) {
+        connect(crearPage, &NewCrearInstanceWidget::instanceCreated, this, [=](const QString &name) { // Update signal source
             QSettings settings("MinimalLauncher", "Instancias");
             QString group = QString("instance_%1").arg(name);
             settings.beginGroup(group);
