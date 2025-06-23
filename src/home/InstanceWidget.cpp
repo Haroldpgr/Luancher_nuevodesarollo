@@ -55,8 +55,25 @@ InstanceWidget::InstanceWidget(const QString &name, QWidget *parent)
     settingsBtn->setStyleSheet("border: none;");
     layout->addWidget(settingsBtn);
 
+    // Create and configure deleteBtn
+    deleteBtn = new QPushButton(this);
+    deleteBtn->setText("X"); // Using text "X" as icon placeholder
+    deleteBtn->setToolTip("Eliminar esta instancia");
+    deleteBtn->setFlat(true);
+    deleteBtn->setFixedSize(24, 24); // Match settingsBtn for alignment
+    deleteBtn->setStyleSheet(
+        "QPushButton { color: #ff6347; /* Tomato Red */ border: none; font-weight: bold; font-size: 14px; }"
+        "QPushButton:hover { color: #ff0000; /* Brighter Red on hover */ }"
+    );
+    layout->addWidget(deleteBtn);
+
     connect(settingsBtn, &QPushButton::clicked, this, [this]() {
         emit settingsClicked(m_instanceName);  // Usar m_instanceName
+    });
+
+    // Connect deleteBtn
+    connect(deleteBtn, &QPushButton::clicked, this, [this]() {
+        emit deleteRequested(m_instanceName);
     });
 }
 

@@ -1,50 +1,89 @@
-#pragma once
+#ifndef HOMEWINDOW_H
+#define HOMEWINDOW_H
 
 #include <QMainWindow>
-#include <QHBoxLayout>
-#include <QStackedWidget>
 #include <QListWidget>
-#include <QLabel>             
-#include <QNetworkAccessManager> 
+#include <QStackedWidget>
+#include <QPushButton>
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QSettings>
+#include <QNetworkAccessManager>
+#include <QMenu>
+#include <QDir>
+#include <QUrl>
+#include <QDesktopServices>
+#include <QPainter>
+#include <QMessageBox>
+#include <QFileDialog>
+#include <QStandardPaths>
+#include <QDebug>
+#include <QPixmap>
+#include <QIcon>
+#include <QGuiApplication>
+#include <QScreen>
+#include <QTextEdit>
+#include <QGroupBox>
+#include <QCursor>
 
+#include "account.h"
+#include "../crear/newcrearinstancewidget.h"
+#include "InstanceWidget.h"
+#include "../mods/modspagewidget.h"
+#include "../hosting/hostingpagewidget.h"
+#include "../servers/serverspagewidget.h"
+#include "../editar/NewEditInstanceWidget.h"
+#include "../render/skin3dwidget.h"
 
-
-// Declaraciones adelantadas para evitar includes pesados
-// class CrearInstanceWidget; // Replaced by NewCrearInstanceWidget
-class NewCrearInstanceWidget;
-// class EditInstanceWidget; // Replaced by NewEditInstanceWidget
-class NewEditInstanceWidget; // Forward declare new class
-class InstanceWidget;
-class HeadWidget;
-class Skin3DWidget;
-struct Account; // en lugar de class Account
-
-
-class HomeWindow : public QMainWindow {
+class HomeWindow : public QMainWindow
+{
     Q_OBJECT
+
 public:
     explicit HomeWindow(const Account &account, QWidget *parent = nullptr);
-signals:
-    // ¡Nueva señal! Emítela cuando quieras volver a la ventana principal.
+    ~HomeWindow();
     void goBackToMainWindow();
+    QString getCurrentlySelectedInstanceName() const;
+
+// --- CHANGE START ---
+private slots: // Changed from 'private:'
+// --- CHANGE END ---
+    void onChangeBackgroundClicked();
 
 private:
-    QHBoxLayout *mainLayout = nullptr;
-    QStackedWidget *centralStack = nullptr;
-    QWidget *homePage = nullptr;
-    // CrearInstanceWidget *crearPage = nullptr; // Old
-    NewCrearInstanceWidget *crearPage = nullptr; // New
-    // EditInstanceWidget *editPage = nullptr; // Old
-    NewEditInstanceWidget *editPage = nullptr; // New
-    QString currentSkinPath;
-    QLabel *avatar = nullptr;
-    QNetworkAccessManager *netManager = nullptr;
-    HeadWidget *head3D = nullptr;
-    Skin3DWidget *skinViewer = nullptr;
-    
+    void setupUI();
+    void applyBackground(const QString &imagePath);
+    // Removed QListWidget *instanceList parameter as it's not used and m_instanceList is safer
+    void conectarContexto(InstanceWidget *widget, const QString &name, QListWidgetItem *item);
 
+    Account m_account;
 
-    // Conecta el menú contextual para un InstanceWidget
-    void conectarContexto(InstanceWidget *widget, const QString &name,
-                          QListWidget *instanceList, QListWidgetItem *item);
+    // UI elements
+    QWidget *leftPanel;
+    QVBoxLayout *leftLayout;
+    QHBoxLayout *mainLayout;
+    QLabel *avatar;
+    QPushButton *selectSkinBtn;
+    QPushButton *addInstanceBtn;
+    QListWidget *m_instanceList;
+
+    QPushButton *modsPageBtn;
+    QPushButton *hostingPageBtn;
+    QPushButton *serversPageBtn;
+    QPushButton *m_changeBackgroundBtn;
+
+    QStackedWidget *centralStack;
+    QWidget *homePage;
+
+    NewCrearInstanceWidget *crearPage;
+    NewEditInstanceWidget *editPage;
+    ModsPageWidget *modsPage;
+    HostingPageWidget *hostingPage;
+    ServersPageWidget *serversPage;
+    Skin3DWidget *skinViewer;
+
+    QNetworkAccessManager *netManager;
 };
+
+#endif // HOMEWINDOW_H

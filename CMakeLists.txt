@@ -7,7 +7,6 @@ set(CMAKE_AUTOMOC ON)
 # Qt6
 find_package(Qt6 COMPONENTS Widgets Network REQUIRED)
 
-
 # Incluye rutas necesarias
 include_directories(src)
 
@@ -19,7 +18,6 @@ add_executable(DarkyvanLauncher
     src/Account.h
     src/resources/arrow_back_data.h
     src/resources/settings_data.h
-    src/resources/icons.qrc
     src/home/HomeWindow.cpp
     src/home/HomeWindow.h
     src/home/InstanceWidget.cpp
@@ -38,19 +36,37 @@ add_executable(DarkyvanLauncher
     src/render/Skin3DWidget.h
     src/resources/launcher_logo_data.h
     src/launcher_icon.rc
-    src/networking/VersionFetcher.cpp # Added
-    src/networking/VersionFetcher.h # Added
-    src/crear/NewCrearInstanceWidget.cpp # Added
-    src/crear/NewCrearInstanceWidget.h # Added
-    src/editar/NewEditInstanceWidget.cpp # Added
-    src/editar/NewEditInstanceWidget.h # Added
+    src/networking/VersionFetcher.cpp
+    src/networking/VersionFetcher.h
+    src/crear/NewCrearInstanceWidget.cpp
+    src/crear/NewCrearInstanceWidget.h
+    src/editar/NewEditInstanceWidget.cpp
+    src/editar/NewEditInstanceWidget.h
+    src/mods/ModsPageWidget.cpp
+    src/mods/ModsPageWidget.h
+    src/mods/ModListItemWidget.cpp
+    src/mods/ModListItemWidget.h
+    src/hosting/HostingPageWidget.cpp
+    src/hosting/HostingPageWidget.h
+    src/hosting/HostingListItemWidget.cpp
+    src/hosting/HostingListItemWidget.h
+    src/servers/ServersPageWidget.cpp
+    src/servers/ServersPageWidget.h
+    src/servers/ServerListItemWidget.cpp
+    src/servers/ServerListItemWidget.h
 )
 
-target_include_directories(DarkyvanLauncher PRIVATE src/render src/networking src/crear src/editar) # Added src/editar
+# Carga recursos desde el nuevo archivo extra.qrc
+qt_add_resources(APP_RESOURCES src/resources/extra.qrc)
+target_sources(DarkyvanLauncher PRIVATE ${APP_RESOURCES})
 
+
+
+# Incluye directorios necesarios
+target_include_directories(DarkyvanLauncher PRIVATE src/render src/networking src/crear src/editar)
+
+# Qt y OpenGL
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network OpenGL OpenGLWidgets)
-
-# Link con Qt y OpenGL
 target_link_libraries(DarkyvanLauncher PRIVATE
     Qt6::Widgets
     Qt6::Network
@@ -59,4 +75,3 @@ target_link_libraries(DarkyvanLauncher PRIVATE
     opengl32
     glu32
 )
-

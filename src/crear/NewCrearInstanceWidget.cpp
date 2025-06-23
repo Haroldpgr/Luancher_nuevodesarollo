@@ -52,10 +52,22 @@ NewCrearInstanceWidget::NewCrearInstanceWidget(QWidget *parent)
     connect(versionFetcher, &VersionFetcher::forgeVersionsFetched, this, &NewCrearInstanceWidget::handleForgeVersions);
     connect(versionFetcher, &VersionFetcher::fabricGameVersionsFetched, this, &NewCrearInstanceWidget::handleFabricGameVersions);
     connect(versionFetcher, &VersionFetcher::fabricLoaderVersionsFetched, this, &NewCrearInstanceWidget::handleFabricLoaderVersions);
-    connect(versionFetcher, &VersionFetcher::fabricInstallerUrlFetched, this, &NewCrearInstanceWidget::handleFabricInstallerUrl);
+    connect(versionFetcher, &VersionFetcher::fabricInstallerUrlFetched, this, [this](const QString &url){
+        // This lambda captures the URL and stores it.
+        // finalizeInstanceCreation will call handleFabricInstallerUrl directly with this stored URL.
+        this->currentFabricInstallerUrl = url;
+        qDebug() << "Fabric Installer URL received and stored:" << url;
+        // If the creation process was waiting for this URL, it should be manually re-triggered or handled by a state machine.
+        // For now, we assume selection happens before "Create" is pressed.
+    });
     connect(versionFetcher, &VersionFetcher::quiltGameVersionsFetched, this, &NewCrearInstanceWidget::handleQuiltGameVersions);
     connect(versionFetcher, &VersionFetcher::quiltLoaderVersionsFetched, this, &NewCrearInstanceWidget::handleQuiltLoaderVersions);
-    connect(versionFetcher, &VersionFetcher::quiltInstallerUrlFetched, this, &NewCrearInstanceWidget::handleQuiltInstallerUrl);
+    connect(versionFetcher, &VersionFetcher::quiltInstallerUrlFetched, this, [this](const QString &url){
+        // This lambda captures the URL and stores it.
+        // finalizeInstanceCreation will call handleQuiltInstallerUrl directly with this stored URL.
+        this->currentQuiltInstallerUrl = url;
+        qDebug() << "Quilt Installer URL received and stored:" << url;
+    });
     connect(versionFetcher, &VersionFetcher::neoForgeVersionsFetched, this, &NewCrearInstanceWidget::handleNeoForgeVersions);
     connect(versionFetcher, &VersionFetcher::neoForgeInstallerUrlFetched, this, &NewCrearInstanceWidget::handleNeoForgeInstallerUrl);
     connect(versionFetcher, &VersionFetcher::fetchError, this, &NewCrearInstanceWidget::handleFetchError);
@@ -542,9 +554,100 @@ void NewCrearInstanceWidget::finalizeInstanceCreation()
         return;
     }
 
-    // Placeholder for actual instance creation logic (saving settings, downloading files etc.)
-    // This URL would be used when the instance is actually created/saved.
-    // For Quilt, this might remain empty as per VersionFetcher implementation.
+    // After existing validations (instance name, Minecraft version, modloader version)
+
+    currentlyDownloadingForType = tipoCombo->currentText();
+
+    // Use currentData for raw version if available, otherwise parse from text
+    currentModMcVersion = minecraftVersionCombo->currentData().toString();
+    if (currentModMcVersion.isEmpty() || currentModMcVersion.startsWith("---")) {
+        // Fallback to parsing text if currentData is not set or is placeholder
+        currentModMcVersion = minecraftVersionCombo->currentText().split(" ").first();
+    }
+
+    currentModSelectedVersionString = modLoaderVersionCombo->currentText().split(" ").first();
+    if (currentModSelectedVersionString == "---") {
+        currentModSelectedVersionString = ""; // Handle placeholder for Vanilla or if no modloader selected/needed
+    }
+
+    // Determine instancePathForDownload
+    if (separateDirCheck->isChecked()) {
+        QString baseName = nameEdit->text().trimmed();
+        if (baseName.isEmpty()) { // Should have been caught by earlier validation
+             QMessageBox::warning(this, "Nombre Requerido", "El nombre de la instancia no puede estar vacío.");
+             nameEdit->setFocus();
+             return;
+        }
+        instancePathForDownload = QStandardPaths::writableLocation(QStandardPaths::HomeLocation) + "/.minecraft/instances/" + baseName;
+    } else if (!gameDirEdit->text().trimmed().isEmpty()) {
+        instancePathForDownload = gameDirEdit->text().trimmed();
+    } else {
+        // This case: separateDirCheck is NOT checked, AND gameDirEdit is EMPTY
+        QMessageBox::warning(this, "Directorio Inválido", "Por favor, especifica un directorio de juego válido o desmarca la opción y completa el nombre de la instancia.");
+        gameDirEdit->setFocus(); // Or nameEdit if separateDir is intended
+        return;
+    }
+
+    // Create the instancePathForDownload directory
+    QDir dir(instancePathForDownload);
+    if (!dir.exists()) {
+        if (!dir.mkpath(".")) {
+            QMessageBox::critical(this, "Error de Directorio", "No se pudo crear el directorio: " + instancePathForDownload);
+            return;
+        }
+    }
+
+    // Disable buttons
+    createBtn->setEnabled(false);
+    cancelBtn->setEnabled(false);
+
+    statusLabel->setText("Iniciando creación de instancia...");
+
+    // Switch-like structure based on currentlyDownloadingForType
+    if (currentlyDownloadingForType == "Vanilla") {
+        versionFetcher->fetchVanillaClientJarUrl(currentModMcVersion);
+    } else if (currentlyDownloadingForType == "Forge") {
+        // For Forge, currentModSelectedVersionString should be the full version string like "1.12.2-14.23.5.2859 Recommended"
+        // The slot onMinecraftVersionComboChanged populates modLoaderVersionCombo with these full strings.
+        // So, modLoaderVersionCombo->currentText() is the correct value to pass.
+        versionFetcher->fetchForgeInstallerUrl(currentModMcVersion, modLoaderVersionCombo->currentText());
+    } else if (currentlyDownloadingForType == "Fabric") {
+        if (!currentFabricInstallerUrl.isEmpty() && QUrl(currentFabricInstallerUrl).isValid()) {
+            // handleFabricInstallerUrl is a slot in this class that will take the URL and start the download.
+            // It's already connected to versionFetcher's signal, but we call it directly if URL is already known.
+            // Or rather, we trigger the download process which then calls handleFabricInstallerUrl.
+            // The prompt asks to call `this->handleFabricInstallerUrl(currentFabricInstallerUrl);`
+            // This implies `handleFabricInstallerUrl` is the one initiating the download.
+             this->handleFabricInstallerUrl(currentFabricInstallerUrl); // Assuming this slot now initiates download with the stored URL.
+
+        } else {
+            QMessageBox::warning(this, "Error de Fabric", "No se encontró la URL del instalador de Fabric. Intenta seleccionar la versión de nuevo.");
+            createBtn->setEnabled(true);
+            cancelBtn->setEnabled(true);
+            statusLabel->setText(" ");
+            return;
+        }
+    } else if (currentlyDownloadingForType == "Quilt") {
+         if (!currentQuiltInstallerUrl.isEmpty() && QUrl(currentQuiltInstallerUrl).isValid()) {
+            // Similar to Fabric, call the handler that initiates the download with the stored URL.
+            this->handleQuiltInstallerUrl(currentQuiltInstallerUrl);
+        } else {
+            QMessageBox::warning(this, "Error de Quilt", "No se encontró la URL del instalador de Quilt.");
+            createBtn->setEnabled(true);
+            cancelBtn->setEnabled(true);
+            statusLabel->setText(" ");
+            return;
+        }
+    } else if (currentlyDownloadingForType == "NeoForge") {
+        // Similar to Forge, modLoaderVersionCombo->currentText() should hold the full NeoForge version string.
+        versionFetcher->fetchNeoForgeInstallerUrl(currentModMcVersion, modLoaderVersionCombo->currentText());
+    } else {
+        QMessageBox::warning(this, "Error", "Tipo de instalación desconocido: " + currentlyDownloadingForType);
+        createBtn->setEnabled(true);
+        cancelBtn->setEnabled(true);
+        statusLabel->setText(" ");
+        return;
+    }
 }
 
 // --- Installer URL and Download Handlers ---
@@ -585,15 +688,16 @@ void NewCrearInstanceWidget::handleVanillaClientJarUrl(const QString &versionId,
     // For Vanilla, downloadedInstallerPath is the final client JAR path
     downloadedInstallerPath = instancePathForDownload + "/" + jarFileName;
 
-    QDir dir(instancePathForDownload); // Ensure instance directory exists
-    if (!dir.exists() && !dir.mkpath("."))
-    {
-        QMessageBox::critical(this, "Error de Directorio", "No se pudo crear el directorio: " + instancePathForDownload);
-        createBtn->setEnabled(true);
-        cancelBtn->setEnabled(true);
-        statusLabel->setText(" ");
-        return;
-    }
+    // Directory creation is now handled in finalizeInstanceCreation before this slot is called.
+    // QDir dir(instancePathForDownload);
+    // if (!dir.exists() && !dir.mkpath("."))
+    // {
+    //     QMessageBox::critical(this, "Error de Directorio", "No se pudo crear el directorio: " + instancePathForDownload);
+    //     createBtn->setEnabled(true);
+    //     cancelBtn->setEnabled(true);
+    //     statusLabel->setText(" ");
+    //     return;
+    // }
 
     versionFetcher->downloadFile(currentVanillaClientJarUrl, downloadedInstallerPath);
 }

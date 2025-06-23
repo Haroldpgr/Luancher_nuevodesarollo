@@ -1,0 +1,26 @@
+[
+    {
+        "name": "Hostinger (Ejemplo JSON)",
+        "description": "Ofrece soluciones de hosting web rápidas y asequibles, incluyendo Minecraft hosting.",
+        "logoPath": ":/icons/hosting/hostinger_logo.png",
+        "infoUrl": "https://www.hostinger.es/tutoriales/como-crear-un-servidor-de-minecraft",
+        "servicesUrl": "https://www.hostinger.es/hosting-minecraft",
+        "detailedDescription": "Hostinger destaca por su interfaz intuitiva, excelente velocidad de servidor y soporte técnico 24/7. Sus planes de hosting para Minecraft están optimizados para varios tamaños de servidor y modpacks, ofreciendo una buena relación calidad-precio."
+    },
+    {
+        "name": "PebbleHost (Ejemplo JSON)",
+        "description": "Conocido por su hosting de servidores de juegos económico y con buen rendimiento, popular para Minecraft.",
+        "logoPath": ":/icons/hosting/pebblehost_logo.png",
+        "infoUrl": "https://pebblehost.com/minecraft",
+        "servicesUrl": "https://pebblehost.com/minecraft",
+        "detailedDescription": "PebbleHost ofrece algunos de los planes más económicos del mercado, con opciones 'Budget' para servidores pequeños y 'Premium' para mayor rendimiento. Son una buena opción para comunidades que empiezan o para probar configuraciones de mods."
+    },
+    {
+        "name": "BisectHosting (Ejemplo JSON)",
+        "description": "Servicios de hosting premium para Minecraft con una amplia gama de planes y soporte técnico especializado.",
+        "logoPath": ":/icons/hosting/bisecthosting_logo.png",
+        "infoUrl": "https://www.bisecthosting.com/minecraft-hosting.php",
+        "servicesUrl": "https://www.bisecthosting.com/minecraft-hosting.php",
+        "detailedDescription": "BisectHosting es conocido por su facilidad de uso, instalaciones automáticas de modpacks populares y un panel de control robusto. Ofrecen una amplia variedad de ubicaciones de servidor y niveles de servicio para adaptarse a diferentes necesidades."
+    }
+]

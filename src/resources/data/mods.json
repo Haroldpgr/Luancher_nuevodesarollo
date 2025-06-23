@@ -1,0 +1,42 @@
+[
+    {
+        "name": "Just Enough Items (JEI)",
+        "description": "Permite visualizar recetas de crafteo y objetos disponibles en el juego. Esencial para la mayoría de los modpacks.",
+        "url": "https://www.curseforge.com/minecraft/mc-mods/jei",
+        "modloaderType": "Forge",
+        "minecraftVersion": "1.20.1",
+        "iconPath": ":/icons/mods/jei_icon.png"
+    },
+    {
+        "name": "OptiFine",
+        "description": "Mod de optimización gráfica que mejora el rendimiento y añade soporte para shaders y texturas HD.",
+        "url": "https://optifine.net/home",
+        "modloaderType": "Any",
+        "minecraftVersion": "1.20.1",
+        "iconPath": ":/icons/mods/optifine_icon.png"
+    },
+    {
+        "name": "Sodium (Fabric)",
+        "description": "Mod de optimización del motor de renderizado para Fabric que mejora drásticamente el framerate.",
+        "url": "https://modrinth.com/mod/sodium",
+        "modloaderType": "Fabric",
+        "minecraftVersion": "1.20.1",
+        "iconPath": ":/icons/mods/sodium_icon.png"
+    },
+    {
+        "name": "Biomes O' Plenty",
+        "description": "Añade una vasta cantidad de nuevos y únicos biomas para explorar en Minecraft.",
+        "url": "https://www.curseforge.com/minecraft/mc-mods/biomes-o-plenty",
+        "modloaderType": "Forge",
+        "minecraftVersion": "1.19.4",
+        "iconPath": ":/icons/mods/bop_icon.png"
+    },
+    {
+        "name": "JourneyMap",
+        "description": "Mapa en tiempo real del mundo, visible dentro del juego o en un navegador web. Permite marcar puntos de interés.",
+        "url": "https://www.curseforge.com/minecraft/mc-mods/journeymap",
+        "modloaderType": "Any",
+        "minecraftVersion": "1.20.1",
+        "iconPath": ":/icons/mods/journeymap_icon.png"
+    }
+]

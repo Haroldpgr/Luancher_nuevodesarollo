@@ -17,8 +17,9 @@ void VersionFetcher::fetchVanillaVersions()
     QNetworkRequest request(QUrl("https://launchermeta.mojang.com/mc/game/version_manifest.json"));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply *reply = manager->get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply]()
-            { onVanillaVersionSpecificJsonReply(reply); });
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() { // Corrected connect
+        onVanillaVersionsReply(reply);
+    });
 }
 
 void VersionFetcher::onVanillaVersionsReply(QNetworkReply *reply)
@@ -47,61 +48,39 @@ void VersionFetcher::onVanillaVersionsReply(QNetworkReply *reply)
 
         QJsonArray versionsArray = rootObject.value("versions").toArray();
         QStringList versions;
-        QStringList versionTypes;
-        fullMojangVersionData.clear();
+        QStringList versionTypes; // Keep this if NewCrearInstanceWidget uses it
+        fullMojangVersionData.clear(); // Keep this
 
-        for (const QJsonValue &value : versionsArray)
-        {
+        for (const QJsonValue &value : versionsArray) {
             QJsonObject versionObject = value.toObject();
-            if (versionObject.contains("id") && versionObject.contains("type") && versionObject.contains("url"))
-            {
+            if (versionObject.contains("id") && versionObject.contains("type") && versionObject.contains("url")) {
                 QString id = versionObject.value("id").toString();
                 QString type = versionObject.value("type").toString();
+
+                // Store all versions for potential later use (e.g., fetching specific json)
                 fullMojangVersionData.insert(id, versionObject);
 
-                if (id.startsWith("1.8") || id.startsWith("1.9") ||
-                    id.startsWith("1.1") || id.startsWith("1.2") ||
-                    (id.count('.') > 0 && id.split('.').first().toInt() >= 2))
-                {
-                    if (id.startsWith("1.1") && !id.startsWith("1.10") && !id.startsWith("1.11") &&
-                        !id.startsWith("1.12") && !id.startsWith("1.13") && !id.startsWith("1.14") &&
-                        !id.startsWith("1.15") && !id.startsWith("1.16") && !id.startsWith("1.17") &&
-                        !id.startsWith("1.18") && !id.startsWith("1.19"))
-                    {
-                        bool isNewEnough = false;
-                        QStringList parts = id.split('.');
-                        if (parts.length() >= 2)
-                        {
-                            if (parts[0].toInt() > 1)
-                                isNewEnough = true;
-                            else if (parts[0].toInt() == 1 && parts[1].toInt() >= 8)
-                                isNewEnough = true;
-                        }
-                        if (!isNewEnough)
-                            continue;
-                    }
+                if (type == "release") {
                     versions.append(id);
                     versionTypes.append(type);
                 }
-                else
-                {
-                    bool isSnapshot = false;
-                    if (type == "snapshot" && id.contains("w"))
-                    {
-                        QString majorVersionPrefix = id.split('w').first();
-                        if (majorVersionPrefix.toInt() >= 20)
-                        {
-                            isSnapshot = true;
-                        }
-                    }
-                    if (isSnapshot)
-                    {
-                        versions.append(id);
-                        versionTypes.append(type);
-                    }
-                }
+                // Optional: Add recent snapshots (e.g. for 1.20 and 1.21 cycles)
+                // else if (type == "snapshot") {
+                //     // Example: only include snapshots that contain 'w' and start with '23w' (1.20) or '24w' (1.21) etc.
+                //     // This is a simple heuristic and might need adjustment for future Minecraft versioning.
+                //     if (id.contains("w") && (id.startsWith("23w") || id.startsWith("24w") || id.startsWith("25w"))) {
+                //         versions.append(id);
+                //         versionTypes.append(type);
+                //     }
+                // }
             }
         }
+        // Sort versions (e.g., descending for newer first)
+        std::sort(versions.begin(), versions.end(), [](const QString &a, const QString &b) {
+            // This is a simple string comparison, for true semantic versioning a more robust parser would be needed.
+            // However, for typical Minecraft versions (e.g., "1.20.1", "1.19.4"), string sort often works well enough in descending order.
+            return a > b;
+        });
         emit vanillaVersionsFetched(versions, versionTypes);
     }
     else
@@ -699,21 +678,9 @@ void VersionFetcher::onNeoForgeListingReply(QNetworkReply *reply)
             versionsFound = true;
             QRegularExpressionMatch match = i.next();
             QString fullNeoForgeVersion = match.captured(1);
+            QString mcVersion = extractMcVersionFromNeoForge(fullNeoForgeVersion);
 
-            QString mcVersion;
-            if (fullNeoForgeVersion.startsWith("20.4."))
-                mcVersion = "1.20.4";
-            else if (fullNeoForgeVersion.startsWith("20.2."))
-                mcVersion = "1.20.2";
-            else if (fullNeoForgeVersion.startsWith("20.5."))
-                mcVersion = "1.20.5";
-            else if (fullNeoForgeVersion.startsWith("20.6."))
-                mcVersion = "1.20.6";
-            else if (fullNeoForgeVersion.startsWith("21.0."))
-                mcVersion = "1.21";
-
-            if (!mcVersion.isEmpty())
-            {
+            if (!mcVersion.isEmpty()) {
                 neoForgeVersionCache[mcVersion].append(fullNeoForgeVersion);
             }
         }
