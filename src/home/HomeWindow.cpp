@@ -264,83 +264,285 @@ HomeWindow::HomeWindow(const Account &account, QWidget *parent)
       skinViewer(nullptr),
       netManager(nullptr),
       centralStack(nullptr),
-      homePage(nullptr)
+      homePage(nullptr),
+      m_progressBar(nullptr), // Inicializar el nuevo miembro
+      m_progressLabel(nullptr) // Inicializar el nuevo miembro
 {
     setupUI();
+    setupLauncherDirectories(); // Llamar a la nueva función
 }
 
 HomeWindow::~HomeWindow()
 {
 }
 
+void HomeWindow::setupLauncherDirectories()
+{
+    QString appDataPath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (appDataPath.isEmpty()) {
+        qWarning() << "No se pudo obtener la ruta de AppData.";
+        // Considerar mostrar un error al usuario o manejarlo de alguna forma
+        return;
+    }
+
+    QDir launcherDir(appDataPath + "/DarkyvaLauncher");
+    if (!launcherDir.exists()) {
+        if (!launcherDir.mkpath(".")) {
+            qWarning() << "No se pudo crear el directorio del launcher:" << launcherDir.path();
+            return;
+        }
+        qDebug() << "Directorio del launcher creado en:" << launcherDir.path();
+    }
+
+    QDir instancesDir(launcherDir.path() + "/instances");
+    if (!instancesDir.exists()) {
+        if (!instancesDir.mkpath(".")) {
+            qWarning() << "No se pudo crear el directorio de instancias:" << instancesDir.path();
+            // No es crítico si solo se crea el directorio base del launcher
+        } else {
+            qDebug() << "Directorio de instancias creado en:" << instancesDir.path();
+        }
+    }
+
+    // Crear archivo de configuración básico si no existe
+    QFile configFile(launcherDir.path() + "/launcher_config.json");
+    if (!configFile.exists()) {
+        if (configFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QJsonObject defaultConfig;
+            defaultConfig["launcherVersion"] = QCoreApplication::applicationVersion(); // Guardar versión del launcher
+            defaultConfig["javaPath"] = ""; // Placeholder para la ruta de Java global
+
+            QJsonDocument configDoc(defaultConfig);
+            configFile.write(configDoc.toJson());
+            configFile.close();
+            qDebug() << "Archivo de configuración del launcher creado en:" << configFile.fileName();
+        } else {
+            qWarning() << "No se pudo crear el archivo de configuración del launcher:" << configFile.fileName();
+        }
+    }
+}
+
+
 void HomeWindow::setupUI()
 {
-    QString generalStyleSheet = R"(
-        QMainWindow { background-color: #1e1e2f; }
-        QWidget { color: #eaeaea; }
-        QLabel { color: #d0d0d0; font-size: 13px; }
-        QPushButton { background-color: #444; color: white; border-radius: 6px; padding: 8px; font-size: 13px; }
-        QPushButton:hover { background-color: #555; }
-        QPushButton#accent { background-color: #3f51b5; color: white; }
-        QPushButton#accent:hover { background-color: #4a67d6; }
-        QListWidget { background-color: rgb(28, 31, 33); border-radius: 6px; border: 1px solid #444; }
-        QListWidget::item { padding: 5px; }
-        QGroupBox { background-color: #2a2a40; border: 1px solid #444; border-radius: 8px; margin-top: 1em; padding: 1em; }
-        QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 0 5px 0 5px; color: #3f51b5; font-weight: bold; background-color: #2a2a40; border-radius: 4px; }
-        QStackedWidget { background-color: transparent; }
+    // Heredar el estilo de MainWindow y añadir/modificar específicos para HomeWindow
+    // Nota: Algunos estilos básicos como QWidget, QLabel, QPushButton ya están definidos en MainWindow
+    // y se heredarán. Aquí podemos refinar o añadir estilos específicos para HomeWindow.
+    QString homeWindowStyleSheet = R"(
+        /* QMainWindow se hereda de MainWindow, incluyendo el fondo gradiente */
+
+        QWidget#leftPanel {
+            background-color: #2a2a40; /* Tono oscuro del gradiente original */
+            border-radius: 10px;
+            padding: 10px;
+        }
+        QWidget#homePage {
+            background-color: #1e1e2f; /* Tono más oscuro para el área de contenido principal */
+            border-radius: 10px;
+        }
+        /* QPushButton hereda el estilo base de MainWindow (#3f51b5) */
+        /* Podemos dejar QPushButton#accent como estaba o cambiarlo si es necesario */
+        QPushButton#accent { /* Botón JUGAR */
+            background-color: #3f51b5; /* Azul/Morado principal */
+            font-weight: bold; /* Mantener bold para el botón principal */
+        }
+        QPushButton#accent:hover {
+            background-color: #5c6bc0;
+        }
+        QPushButton#accent:pressed {
+            background-color: #303f9f;
+        }
+
+        QListWidget {
+            background-color: #1e1e2f; /* Fondo oscuro para la lista */
+            border: 1px solid #2a2a40; /* Borde sutil con el tono del panel */
+            border-radius: 6px;
+            outline: none;
+        }
+        QListWidget::item {
+            padding: 8px 12px;
+            border-bottom: 1px solid #2a2a40; /* Separador */
+            color: #eaeaea; /* Texto blanco/gris claro */
+        }
+        QListWidget::item:hover {
+            background-color: #3f51b5; /* Acento al pasar el mouse */
+            color: white;
+        }
+        QListWidget::item:selected {
+            background-color: #5c6bc0; /* Un poco más claro para selección */
+            color: white;
+            border-left: 3px solid #ffffff; /* Indicador de selección blanco */
+        }
+        QGroupBox {
+            background-color: #2a2a40; /* Fondo de groupbox */
+            border: 1px solid #3f51b5; /* Borde con color de acento */
+            border-radius: 8px;
+            margin-top: 1em;
+            padding: 15px;
+            font-size: 14px;
+        }
+        QGroupBox::title {
+            subcontrol-origin: margin;
+            subcontrol-position: top left;
+            padding: 0 8px;
+            background-color: #3f51b5; /* Título con fondo de acento */
+            color: white;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        QLabel#logoLabel {
+            font-size: 22px;
+            font-weight: bold;
+            color: #5c6bc0; /* Color de acento para el logo */
+            margin-bottom: 10px;
+        }
+        QLabel#usernameLabel {
+            font-size: 14px;
+            font-weight: normal;
+            color: #eaeaea;
+        }
+        QLabel#avatarLabel {
+             border-radius: 24px; /* Avatar más redondeado */
+             border: 1px solid #3f51b5; /* Borde opcional para el avatar */
+        }
+
+        QPushButton#backArrowBtn {
+            background-color: transparent;
+            border: none;
+            padding: 4px;
+            margin-bottom:10px;
+        }
+        QPushButton#backArrowBtn:hover {
+            background-color: #3f51b5; /* Acento hover */
+        }
+
+        QLabel#instanceNameLabel {
+            font-size: 15px;
+            color: #eaeaea;
+        }
+        QPushButton#instanceSettingsBtn, QPushButton#instanceDeleteBtn {
+            background-color: transparent;
+            border: none;
+            padding: 2px;
+            border-radius: 4px;
+        }
+        QPushButton#instanceSettingsBtn:hover, QPushButton#instanceDeleteBtn:hover {
+            background-color: #5c6bc0; /* Acento hover */
+        }
+        QPushButton#instanceDeleteBtn {
+            color: #ff6961; /* Un rojo suave para el botón de borrar */
+            font-weight: bold;
+        }
+        QPushButton#instanceDeleteBtn:hover {
+            color: #ff4235;
+            background-color: #78262f; /* Fondo rojo oscuro al pasar el mouse, igual que en MainWindow */
+        }
+
+        QProgressBar {
+            border: 1px solid #2a2a40;
+            border-radius: 5px;
+            text-align: center;
+            color: #eaeaea;
+            background-color: #1e1e2f;
+        }
+        QProgressBar::chunk {
+            background-color: #3f51b5; /* Color de acento para el progreso */
+            border-radius: 5px;
+        }
+        QLabel#progressLabel {
+            font-size: 13px;
+            color: #bdc3c7; /* Se mantiene gris claro, es legible */
+            margin-bottom: 2px;
+        }
     )";
-    this->setStyleSheet(generalStyleSheet);
+    // No se concatena this->styleSheet() aquí porque MainWindow ya lo aplica globalmente.
+    // Aplicar directamente para HomeWindow y sus hijos.
+    this->setStyleSheet(homeWindowStyleSheet);
 
-    QWidget *central = new QWidget(this);
-    central->setObjectName("homeCentralWidget");
-    mainLayout = new QHBoxLayout(central);
-    setCentralWidget(central);
+    // Layout principal que contendrá el contenido actual y la barra de progreso debajo
+    QVBoxLayout *overallLayout = new QVBoxLayout();
+    overallLayout->setContentsMargins(0,0,0,0); // Sin márgenes para que ocupe toda la ventana
+    overallLayout->setSpacing(0); // Sin espaciado entre el contenido y la barra de progreso
 
+    QWidget *centralContentWidget = new QWidget(this); // Widget para el contenido principal (paneles)
+    centralContentWidget->setObjectName("homeCentralWidget"); // Mantener el ID para el fondo
+    mainLayout = new QHBoxLayout(centralContentWidget); // Este es el layout que ya tenías para leftPanel y centralStack
+    // mainLayout->setContentsMargins(...); // Si tenías márgenes específicos para esta área
+    // mainLayout->setSpacing(...); // Si tenías espaciado específico
+
+    overallLayout->addWidget(centralContentWidget, 1); // El contenido principal ocupa la mayor parte del espacio
+
+    // Crear la etiqueta de progreso y la barra de progreso
+    m_progressLabel = new QLabel("Estado: Listo", this);
+    m_progressLabel->setObjectName("progressLabel");
+    m_progressLabel->setAlignment(Qt::AlignCenter);
+    m_progressLabel->setVisible(false); // Ocultar inicialmente
+    overallLayout->addWidget(m_progressLabel);
+
+    m_progressBar = new QProgressBar(this);
+    m_progressBar->setRange(0, 100);
+    m_progressBar->setValue(0);
+    m_progressBar->setVisible(false); // Ocultar inicialmente
+    m_progressBar->setFixedHeight(10); // Barra de progreso delgada
+    overallLayout->addWidget(m_progressBar);
+
+
+    // Configurar el widget central de QMainWindow para usar overallLayout
+    QWidget *centralContainer = new QWidget(this);
+    centralContainer->setLayout(overallLayout);
+    setCentralWidget(centralContainer);
+
+
+    // Ahora, leftPanel y centralStack se añaden a 'mainLayout' como antes
     leftPanel = new QWidget(this);
-    leftPanel->setStyleSheet("background-color: #2a2a40; border-radius: 10px;");
+    leftPanel->setObjectName("leftPanel"); // ID para el estilo
+    // leftPanel->setStyleSheet("background-color: #2a2a40; border-radius: 10px;"); // Se maneja por QSS
     leftLayout = new QVBoxLayout(leftPanel);
+    leftLayout->setSpacing(10); // Espaciado entre widgets en el panel izquierdo
 
     QPushButton *backArrowBtn = new QPushButton(this);
+    backArrowBtn->setObjectName("backArrowBtn"); // ID para estilo
     backArrowBtn->setIcon(QIcon(":/app_icons/arrow_back.png"));
-    backArrowBtn->setIconSize(QSize(32, 32));
-    backArrowBtn->setFixedSize(40, 40);
-    backArrowBtn->setStyleSheet(R"(
-    QPushButton { background-color: transparent; border: none; padding: 4px; }
-    QPushButton:hover { background-color: #3f51b5; }
-)");
-    leftLayout->addWidget(backArrowBtn);
+    backArrowBtn->setIconSize(QSize(28, 28)); // Ligeramente más pequeño
+    backArrowBtn->setFixedSize(36, 36);    // Ligeramente más pequeño
+    // backArrowBtn->setStyleSheet(R"(
+    // QPushButton { background-color: transparent; border: none; padding: 4px; }
+    // QPushButton:hover { background-color: #3f51b5; }
+// )"); // Se maneja por QSS
+    leftLayout->addWidget(backArrowBtn, 0, Qt::AlignTop); // Alineado arriba
     connect(backArrowBtn, &QPushButton::clicked, this, &HomeWindow::goBackToMainWindow);
-    backArrowBtn->setIconSize(QSize(32, 32));
-    backArrowBtn->setFixedSize(40, 40);
-    backArrowBtn->setStyleSheet(R"(
-        QPushButton { background-color: transparent; border: none; padding: 4px; }
-        QPushButton:hover { background-color: #3f51b5; }
-    )");
-    leftLayout->addWidget(backArrowBtn);
-    leftLayout->addStretch();
-    connect(backArrowBtn, &QPushButton::clicked, this, &HomeWindow::goBackToMainWindow);
+    // Duplicated button and connections removed.
+
+    // leftLayout->addStretch(); // Mover addStretch más abajo si es necesario o quitarlo si el layout se llena bien
 
     QLabel *logo = new QLabel("Darkyva Launcher", this);
-    logo->setStyleSheet("font-size: 20px; font-weight: bold; color: #3f51b5;");
+    logo->setObjectName("logoLabel"); // ID para estilo
+    // logo->setStyleSheet("font-size: 20px; font-weight: bold; color: #3f51b5;"); // Se maneja por QSS
     logo->setAlignment(Qt::AlignCenter);
     leftLayout->addWidget(logo);
 
     QWidget *userInfo = new QWidget(this);
+    // userInfo->setStyleSheet("background-color: #2c3e50; border-radius: 6px; padding: 5px;"); // Fondo para el user info
     QHBoxLayout *userLayout = new QHBoxLayout(userInfo);
     userLayout->setContentsMargins(8, 8, 8, 8);
-    userLayout->setSpacing(8);
+    userLayout->setSpacing(10); // Espacio entre avatar y texto
 
     avatar = new QLabel(this);
-    avatar->setFixedSize(32, 32);
-    avatar->setPixmap(QPixmap(":/skins/default.png").scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    avatar->setObjectName("avatarLabel"); // ID para estilo (ej. border-radius)
+    avatar->setFixedSize(48, 48); // Avatar más grande
+    avatar->setScaledContents(true); // Para que la imagen escale bien al tamaño del QLabel
+    // avatar->setPixmap(QPixmap(":/skins/default.png").scaled(48, 48, Qt::KeepAspectRatio, Qt::SmoothTransformation)); // Se carga después
     userLayout->addWidget(avatar);
 
     QLabel *userText = new QLabel(QString("Conectado como\n%1").arg(m_account.username), this);
+    userText->setObjectName("usernameLabel"); // ID para estilo
     userLayout->addWidget(userText);
     userInfo->setLayout(userLayout);
     leftLayout->addWidget(userInfo);
 
     selectSkinBtn = new QPushButton("Elegir Skin", this);
+    // selectSkinBtn->setObjectName("navigationButton"); // Podría tener un estilo común para botones de navegación
     leftLayout->addWidget(selectSkinBtn);
     connect(selectSkinBtn, &QPushButton::clicked, this, [this]()
             {
@@ -373,21 +575,26 @@ void HomeWindow::setupUI()
             QByteArray imgData = reply->readAll();
             QPixmap pixmap;
             pixmap.loadFromData(imgData);
-            if (avatar) avatar->setPixmap(pixmap.scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+            if (avatar) avatar->setPixmap(pixmap); // No es necesario escalar aquí si avatarLabel tiene setScaledContents(true) y un tamaño fijo
         } else {
             qDebug() << "Failed to fetch skin from Minotar:" << reply->errorString();
             QSettings userSettings("DarkyvaLauncher", "User");
             QString savedSkinPath = userSettings.value("skinPath", ":/skins/default.png").toString();
             QPixmap savedSkinMap(savedSkinPath);
             if (!savedSkinMap.isNull()) {
-                if (avatar) avatar->setPixmap(savedSkinMap.scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+                if (avatar) avatar->setPixmap(savedSkinMap);
                 if (skinViewer) skinViewer->setSkin(savedSkinMap.toImage());
+            } else {
+                // Fallback a un default si todo falla
+                 if (avatar) avatar->setPixmap(QPixmap(":/skins/default.png"));
             }
         }
         reply->deleteLater(); });
 
     m_instanceList = new QListWidget(this);
+    m_instanceList->setObjectName("instanceList"); // ID para estilo
     leftLayout->addWidget(m_instanceList);
+    leftLayout->setStretchFactor(m_instanceList, 1); // Hacer que la lista de instancias ocupe el espacio disponible
 
     QSettings settings("MinimalLauncher", "Instancias");
     for (const QString &group : settings.childGroups())
@@ -409,12 +616,30 @@ void HomeWindow::setupUI()
         // --- CHANGE END ---
     }
 
+    // Seleccionar la primera instancia por defecto si hay alguna
+    if (m_instanceList->count() > 0) {
+        m_instanceList->setCurrentRow(0);
+    }
+
+    // Asegurar que el skinViewer se actualice si ya hay una skin guardada al inicio
+    QSettings userSettingsInitial("DarkyvaLauncher", "User");
+    QString initialSkinPathForViewer = userSettingsInitial.value("skinPath", ":/skins/default.png").toString();
+    QPixmap initialSkinMapForViewer(initialSkinPathForViewer);
+    if (!initialSkinMapForViewer.isNull() && skinViewer) {
+        skinViewer->setSkin(initialSkinMapForViewer.toImage());
+    } else if (skinViewer) {
+        skinViewer->setSkin(QPixmap(":/skins/default.png").toImage());
+    }
+
+
     QPushButton *playBtn = new QPushButton("JUGAR", this);
-    playBtn->setObjectName("accent");
+    playBtn->setObjectName("accent"); // Estilo de botón de acción principal
+    playBtn->setFixedHeight(40); // Altura fija para el botón Jugar
+    connect(playBtn, &QPushButton::clicked, this, &HomeWindow::onPlayButtonClicked); // Conectar el botón
     leftLayout->addWidget(playBtn);
 
     addInstanceBtn = new QPushButton("+ Crear instancia", this);
-    addInstanceBtn->setObjectName("accent");
+    // addInstanceBtn->setObjectName("accent"); // Ya no es accent, es un botón normal
     leftLayout->addWidget(addInstanceBtn);
 
     connect(addInstanceBtn, &QPushButton::clicked, this, [this]()
@@ -463,9 +688,16 @@ void HomeWindow::setupUI()
             }
         }); });
 
+    // Contenedor para botones de navegación secundarios
+    QWidget* navigationButtonsWidget = new QWidget();
+    QVBoxLayout* navigationButtonsLayout = new QVBoxLayout(navigationButtonsWidget);
+    navigationButtonsLayout->setContentsMargins(0,0,0,0);
+    navigationButtonsLayout->setSpacing(5);
+
+
     modsPageBtn = new QPushButton("Mods", this);
-    modsPageBtn->setObjectName("modsPageBtn");
-    leftLayout->addWidget(modsPageBtn);
+    // modsPageBtn->setObjectName("navigationButton");
+    navigationButtonsLayout->addWidget(modsPageBtn);
     connect(modsPageBtn, &QPushButton::clicked, [this]()
             {
         if (!modsPage) {
@@ -475,8 +707,8 @@ void HomeWindow::setupUI()
         centralStack->setCurrentWidget(modsPage); });
 
     hostingPageBtn = new QPushButton("Hosting", this);
-    hostingPageBtn->setObjectName("accent");
-    leftLayout->addWidget(hostingPageBtn);
+    // hostingPageBtn->setObjectName("navigationButton");
+    navigationButtonsLayout->addWidget(hostingPageBtn);
     connect(hostingPageBtn, &QPushButton::clicked, this, [this]()
             {
         if (!hostingPage) {
@@ -486,8 +718,8 @@ void HomeWindow::setupUI()
         centralStack->setCurrentWidget(hostingPage); });
 
     serversPageBtn = new QPushButton("Servidores", this);
-    serversPageBtn->setObjectName("accent");
-    leftLayout->addWidget(serversPageBtn);
+    // serversPageBtn->setObjectName("navigationButton");
+    navigationButtonsLayout->addWidget(serversPageBtn);
     connect(serversPageBtn, &QPushButton::clicked, this, [this]()
             {
         if (!serversPage) {
@@ -496,30 +728,29 @@ void HomeWindow::setupUI()
         }
         centralStack->setCurrentWidget(serversPage); });
 
+    leftLayout->addWidget(navigationButtonsWidget);
+
+    leftLayout->addStretch(1); // Empuja el skin viewer y cambiar fondo hacia abajo
+
+    skinViewer = new Skin3DWidget(this);
+    skinViewer->setFixedSize(180, 220); // Un poco más pequeño
+    leftLayout->addWidget(skinViewer, 0, Qt::AlignCenter);
+
     m_changeBackgroundBtn = new QPushButton("Cambiar Fondo", this);
-    m_changeBackgroundBtn->setStyleSheet("background-color: #555; color: white; border-radius: 6px; padding: 8px;");
+    // m_changeBackgroundBtn->setStyleSheet("background-color: #555; color: white; border-radius: 6px; padding: 8px;"); // Se maneja por QSS
     leftLayout->addWidget(m_changeBackgroundBtn);
     connect(m_changeBackgroundBtn, &QPushButton::clicked, this, &HomeWindow::onChangeBackgroundClicked);
 
-    skinViewer = new Skin3DWidget(this);
-    skinViewer->setFixedSize(200, 250);
-    leftLayout->addWidget(skinViewer, 0, Qt::AlignCenter);
 
-    QSettings userSettings("DarkyvaLauncher", "User");
-    QString initialSkinPath = userSettings.value("skinPath", ":/skins/default.png").toString();
-    QPixmap initialSkinMap(initialSkinPath);
-    if (!initialSkinMap.isNull())
-    {
-        if (skinViewer)
-            skinViewer->setSkin(initialSkinMap.toImage());
-        if (avatar)
-            avatar->setPixmap(initialSkinMap.scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    }
+    // La carga inicial del skin en avatar y skinViewer ya se maneja antes y después de la creación de m_instanceList
 
     centralStack = new QStackedWidget(this);
+    centralStack->setObjectName("centralStack");
+
 
     homePage = new QWidget(this);
-    homePage->setStyleSheet("background-color: #1e1e2f; border-radius: 10px;");
+    homePage->setObjectName("homePage"); // ID para estilo
+    // homePage->setStyleSheet("background-color: #1e1e2f; border-radius: 10px;"); // Se maneja por QSS
     QVBoxLayout *centerLayout = new QVBoxLayout(homePage);
 
     QGroupBox *welcomeGroup = new QGroupBox("Bienvenido", this);
@@ -620,35 +851,141 @@ void HomeWindow::onChangeBackgroundClicked()
 
 void HomeWindow::applyBackground(const QString &imagePath)
 {
-    QWidget *cw = centralWidget();
-    if (!cw)
-        return;
-
-    if (imagePath.isEmpty() || !QFile::exists(imagePath))
-    {
-        qDebug() << "Applying default background (image path empty or file does not exist):" << imagePath;
-        // --- CHANGE START ---
-        // Removed .arg() as it's not needed for direct string literal.
-        cw->setStyleSheet("QWidget#homeCentralWidget { background-color: #1e1e2f; border-image: none; }");
-        // --- CHANGE END ---
+    QWidget *cw = centralWidget()->findChild<QWidget*>("homeCentralWidget"); // Buscar el widget específico
+    if (!cw) {
+        qWarning() << "QWidget#homeCentralWidget no encontrado para aplicar fondo.";
         return;
     }
 
-    QString imageUrl = QUrl::fromLocalFile(imagePath).toString(QUrl::FullyEncoded).replace("'", "%27").replace("(", "%28").replace(")", "%29");
+    if (imagePath.isEmpty() || !QFile::exists(imagePath))
+    {
+        qDebug() << "Aplicando fondo por defecto (ruta de imagen vacía o archivo no existe):" << imagePath;
+        cw->setStyleSheet("QWidget#homeCentralWidget { background-color: #2c3e50; border-image: none; }"); // Usar color base del tema
+        return;
+    }
 
+    // Escapar la ruta del archivo para usarla en QSS url()
+    QString escapedPath = imagePath;
+    escapedPath.replace("\\", "/"); // Asegurar slashes hacia adelante para QSS
+                                   // No se necesita QUrl::fromLocalFile para QSS, solo la ruta directa.
+
+    // Aplicar solo al widget #homeCentralWidget para no afectar a otros elementos del overallLayout
     QString style = QString(
                         "QWidget#homeCentralWidget {"
-                        "   border-image: url('%1') 0 0 0 0 stretch stretch;"
-                        "   background-origin: content;"
+                        "   border-image: url(\"%1\") 0 0 0 0 stretch stretch;"
+                        "   background-origin: border-box;" // background-origin y clip a border-box para cubrir todo el widget
                         "   background-clip: border-box;"
                         "}"
-                        "QWidget#homeCentralWidget QStackedWidget {"
+                        "QWidget#homeCentralWidget > QStackedWidget {" // Asegurar que el StackedWidget dentro sea transparente
                         "   background-color: transparent;"
                         "}"
-                        "QWidget#leftPanel { background-color: #2a2a40; border-radius: 10px; }"
-                        "QWidget#homePage { background-color: #1e1e2f; border-radius: 10px; }")
-                        .arg(imageUrl);
+                       ).arg(escapedPath);
+
+    // Es importante que los estilos de leftPanel y homePage (si es un QWidget separado con ese nombre)
+    // se manejen en la hoja de estilos principal para no ser sobreescritos aquí o causar conflictos.
+    // Solo estamos cambiando el fondo de homeCentralWidget.
 
     cw->setStyleSheet(style);
-    qDebug() << "Applied background image:" << imagePath;
+    qDebug() << "Fondo de imagen aplicado:" << imagePath;
+}
+
+
+void HomeWindow::onPlayButtonClicked()
+{
+    QString instanceName = getCurrentlySelectedInstanceName();
+    if (instanceName.isEmpty()) {
+        QMessageBox::warning(this, "Error", "No hay ninguna instancia seleccionada para jugar.");
+        return;
+    }
+
+    qDebug() << "Botón Jugar presionado para la instancia:" << instanceName;
+
+    // Mostrar barra de progreso y etiqueta
+    if (m_progressLabel) {
+        m_progressLabel->setText(QString("Preparando %1...").arg(instanceName));
+        m_progressLabel->setVisible(true);
+    }
+    if (m_progressBar) {
+        m_progressBar->setValue(0);
+        m_progressBar->setVisible(true);
+    }
+
+    // TODO: Recuperar configuración de la instancia desde QSettings
+    QSettings settings("MinimalLauncher", "Instancias");
+    QString groupName = QString("instance_%1").arg(instanceName);
+    settings.beginGroup(groupName);
+    QString version = settings.value("version").toString();
+    QString gameDir = settings.value("gameDir").toString();
+    // ... obtener más configuraciones ...
+    settings.endGroup();
+
+    qDebug() << "  Versión:" << version;
+    qDebug() << "  Directorio del juego:" << gameDir;
+
+    if (gameDir.isEmpty()) {
+        QMessageBox::critical(this, "Error de Configuración", QString("El directorio del juego para la instancia '%1' no está configurado.").arg(instanceName));
+        if (m_progressLabel) m_progressLabel->setVisible(false);
+        if (m_progressBar) m_progressBar->setVisible(false);
+        return;
+    }
+
+    // Crear directorio del juego si no existe
+    QDir dir(gameDir);
+    if (!dir.exists()) {
+        if (m_progressLabel) m_progressLabel->setText(QString("Creando directorio %1...").arg(gameDir));
+        if (!dir.mkpath(".")) {
+            QMessageBox::critical(this, "Error", QString("No se pudo crear el directorio del juego: %1").arg(gameDir));
+            if (m_progressLabel) m_progressLabel->setVisible(false);
+            if (m_progressBar) m_progressBar->setVisible(false);
+            return;
+        }
+    }
+
+
+    // Simulación de progreso (reemplazar con lógica real más adelante)
+    // Aquí es donde iría la lógica de descarga, instalación y ejecución.
+    // Por ahora, solo simularemos algunos pasos.
+
+    // Ejemplo de cómo podrías actualizar el progreso:
+    // Para una tarea real, esto estaría conectado a señales de QNetworkReply o QProcess.
+
+    // Simulación Paso 1: "Descargando"
+    if (m_progressBar && m_progressLabel) {
+        m_progressLabel->setText(QString("Descargando archivos para %1...").arg(instanceName));
+        // Simular un delay y actualización de progreso
+        // En un caso real, esto sería asíncrono.
+        // Para mantener la UI responsiva, esta simulación debería hacerse con QTimer.
+        // Por simplicidad aquí, será bloqueante, lo cual NO es ideal para una app real.
+        for (int i = 0; i <= 50; ++i) {
+            m_progressBar->setValue(i);
+            QCoreApplication::processEvents(); // Mantener la UI actualizada (NO USAR EN PRODUCCIÓN PARA DELAYS LARGOS)
+            // QThread::msleep(20); // Pequeña pausa
+        }
+    }
+
+    // Simulación Paso 2: "Instalando"
+    if (m_progressBar && m_progressLabel) {
+        m_progressLabel->setText(QString("Instalando componentes para %1...").arg(instanceName));
+        for (int i = 51; i <= 80; ++i) {
+            m_progressBar->setValue(i);
+            QCoreApplication::processEvents();
+            // QThread::msleep(25);
+        }
+    }
+
+    // Simulación Paso 3: "Iniciando"
+    if (m_progressBar && m_progressLabel) {
+        m_progressLabel->setText(QString("Iniciando %1...").arg(instanceName));
+        for (int i = 81; i <= 100; ++i) {
+            m_progressBar->setValue(i);
+            QCoreApplication::processEvents();
+            // QThread::msleep(15);
+        }
+    }
+
+    qDebug() << "Simulación de inicio completada para" << instanceName;
+
+    // Opcional: Ocultar la barra después de un tiempo o cuando el juego realmente se cierre.
+    // Por ahora, la dejamos visible al 100%.
+    // if (m_progressLabel) m_progressLabel->setText("¡Juego iniciado!"); // O algún mensaje final
 }

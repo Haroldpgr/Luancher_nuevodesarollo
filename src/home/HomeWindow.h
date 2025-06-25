@@ -26,6 +26,7 @@
 #include <QTextEdit>
 #include <QGroupBox>
 #include <QCursor>
+#include <QProgressBar> // Añadir QProgressBar
 
 #include "account.h"
 #include "../crear/newcrearinstancewidget.h"
@@ -50,9 +51,11 @@ public:
 private slots: // Changed from 'private:'
 // --- CHANGE END ---
     void onChangeBackgroundClicked();
+    void onPlayButtonClicked(); // Slot para el botón Jugar
 
 private:
     void setupUI();
+    void setupLauncherDirectories(); // Para crear directorios en %appdata%
     void applyBackground(const QString &imagePath);
     // Removed QListWidget *instanceList parameter as it's not used and m_instanceList is safer
     void conectarContexto(InstanceWidget *widget, const QString &name, QListWidgetItem *item);
@@ -84,6 +87,8 @@ private:
     Skin3DWidget *skinViewer;
 
     QNetworkAccessManager *netManager;
+    QProgressBar *m_progressBar; // Barra de progreso
+    QLabel *m_progressLabel;   // Etiqueta para el texto de progreso
 };
 
 #endif // HOMEWINDOW_H

@@ -47,33 +47,76 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         }
 
         QPushButton {
-            background-color: #3f51b5;
+            background-color: #3f51b5; /* Azul/Morado principal */
             color: white;
             border: none;
-            border-radius: 12px;
+            border-radius: 12px; /* Más redondeado */
             padding: 10px 20px;
             font-size: 15px;
+            /* font-weight: bold; /* Opcional, antes no estaba */
+            outline: none;
         }
 
         QPushButton:hover {
-            background-color: #5c6bc0;
+            background-color: #5c6bc0; /* Un poco más claro */
         }
 
         QPushButton:pressed {
-            background-color: #303f9f;
+            background-color: #303f9f; /* Un poco más oscuro */
+        }
+
+        QPushButton#สำคัญ { /* Botones de Cancelar/Eliminar */
+            background-color: #78262f; /* Rojo oscuro, menos estridente que el anterior #e74c3c */
+        }
+        QPushButton#สำคัญ:hover {
+            background-color: #99303d;
+        }
+        QPushButton#สำคัญ:pressed {
+            background-color: #60101b;
         }
 
         QComboBox, QLineEdit {
-            background-color: #2b2b3d;
+            background-color: #2b2b3d; /* Fondo oscuro para campos de texto */
             color: white;
+            border: 1px solid #3f51b5; /* Borde con color de acento */
             border-radius: 8px;
-            padding: 6px;
+            padding: 8px; /* Ajustado de 6px a 8px */
+            font-size: 14px;
+        }
+
+        QComboBox::drop-down {
+            border: none;
+        }
+
+        QComboBox::down-arrow {
+            image: url(:/icons/arrow_down.png); /* Mantener si el ícono existe y es adecuado */
         }
 
         QLabel {
-            font-size: 18px;
+            font-size: 16px; /* Ajustado de 18px a 16px */
+            /* font-weight: bold; /* Quitado para que no todas las labels sean bold por defecto */
+            color: #eaeaea; /* Un blanco un poco menos brillante que 'white' */
+            margin-bottom: 8px; /* Ajustado de 10px */
+        }
+
+        QLabel#titleLabel { /* Estilo para títulos principales */
+            font-size: 22px; /* Ajustado de 24px */
             font-weight: bold;
-            margin-bottom: 10px;
+            color: #ffffff;
+            margin-bottom: 15px;
+        }
+
+        QStackedWidget {
+            background-color: transparent; /* Importante para que el gradiente del QWidget se vea */
+        }
+
+        QFrame#containerFrame {
+            background-color: #2a2a40; /* Fondo de contenedor, similar al stop1 del gradiente */
+            border-radius: 8px;
+        }
+
+        QLineEdit::placeholder { /* Color del placeholder */
+            color: #777790; /* Un gris azulado/morado claro */
         }
     )");
 }
@@ -88,6 +131,7 @@ void MainWindow::setupMainPage() {
     layout->setAlignment(Qt::AlignCenter);
 
     QLabel *title = new QLabel("Bienvenido a Darkyva Launcher", this);
+    title->setObjectName("titleLabel"); // Aplicar estilo de título
     title->setAlignment(Qt::AlignCenter);
 
     QPushButton *addAccountBtn = new QPushButton("Ingresar nueva cuenta", this);
@@ -114,11 +158,13 @@ void MainWindow::setupLoginTypePage() {
     layout->setAlignment(Qt::AlignCenter);
 
     QLabel *title = new QLabel("Selecciona el tipo de cuenta", this);
+    title->setObjectName("titleLabel"); // Aplicar estilo de título
     title->setAlignment(Qt::AlignCenter);
 
     QPushButton *msBtn = new QPushButton("Iniciar sesión con Microsoft", this);
     QPushButton *npBtn = new QPushButton("Crear cuenta No Premium", this);
     QPushButton *backBtn = new QPushButton("Cancelar", this);
+    backBtn->setObjectName("สำคัญ"); // Estilo de botón importante (rojo)
 
     layout->addWidget(title);
     layout->addSpacing(20);
@@ -145,13 +191,16 @@ void MainWindow::setupNoPremiumLoginPage() {
     layout->setAlignment(Qt::AlignCenter);
 
     QLabel *title = new QLabel("Crear Cuenta No Premium", this);
+    title->setObjectName("titleLabel"); // Aplicar estilo de título
     title->setAlignment(Qt::AlignCenter);
 
     accountComboBox = new QComboBox(this);
     accountComboBox->setEditable(true);
+    accountComboBox->setPlaceholderText("Ingresa tu nombre de usuario"); // Placeholder
 
     QPushButton *loginBtn = new QPushButton("Crear e Iniciar Sesión", this);
     QPushButton *backBtn = new QPushButton("Cancelar", this);
+    backBtn->setObjectName("สำคัญ"); // Estilo de botón importante (rojo)
 
     layout->addWidget(title);
     layout->addSpacing(10);
@@ -207,6 +256,7 @@ void MainWindow::setupAccountSelectPage() {
     layout->setAlignment(Qt::AlignCenter);
 
     QLabel *title = new QLabel("Cuentas guardadas", this);
+    title->setObjectName("titleLabel"); // Aplicar estilo de título
     title->setAlignment(Qt::AlignCenter);
 
     savedAccountsCombo = new QComboBox(this);
@@ -214,7 +264,10 @@ void MainWindow::setupAccountSelectPage() {
 
     QPushButton *selectBtn = new QPushButton("Seleccionar cuenta", this);
     QPushButton *deleteBtn = new QPushButton("Eliminar cuenta", this);
+    deleteBtn->setObjectName("สำคัญ"); // Estilo de botón importante (rojo)
     QPushButton *backBtn = new QPushButton("Cancelar", this);
+    backBtn->setObjectName("สำคัญ"); // Estilo de botón importante (rojo)
+
 
     layout->addWidget(title);
     layout->addSpacing(10);
