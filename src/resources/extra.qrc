@@ -1,5 +1,0 @@
-<RCC>
-  <qresource prefix="/data">
-    <file>data/mods.json</file>
-  </qresource>
-</RCC>

@@ -1,0 +1,4 @@
+# Hashes of file build rules.
+9e6fbc3df69f2d1c0a35f730f787b5fe CMakeFiles/HelloWorldQt_autogen
+9e6fbc3df69f2d1c0a35f730f787b5fe CMakeFiles/HelloWorldQt_autogen_timestamp_deps
+c68a33ae2b14fd73dbb274d2686bd77a HelloWorldQt_autogen/timestamp

@@ -1,55 +1,21 @@
-# Carpetas de compilación
+# Build artifacts
 build/
-debug/
-Debug/
-release/
-Release/
-x64/
-x86/
+build-*
 
-# Archivos generados por Qt Creator
-*.autosave
-*.pro.user
-*.qbs.user
-*.user
-*.user.*
-*.qmlc
-*.jsc
-*.moc
-moc_*
-qrc_*
-ui_*
-
-# Archivos generados por Visual Studio
-*.suo
-*.user
-*.userosscache
-*.sln.docstates
-*.VC.db
-*.vcxproj.*
-ipch/
+# IDE settings
 .vscode/
-.vs/
-*.pdb
-*.obj
-*.idb
-*.aps
-*.ncb
-*.opt
-*.plg
-*.exe
+*.creator.user
+
+# Other
+/out/
+/bin/
+*.o
+*.a
+*.so
 *.dll
-*.lib
+*.exe
+*.app
+*.dmg
 *.log
-
-# Archivos de sistema
-.DS_Store
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-
-# Archivos de respaldo y temporales
-*.bak
-*.tmp
 *.swp
-*.~*
+*~
